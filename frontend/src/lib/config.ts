@@ -8,7 +8,7 @@ export const PAGE_SIZE = 12;
 export const PUBLIC_PAGES = ["/", "/shop", "/makers", "/heritage", "/custom", "/about", "/sell", "/help"] as const;
 export const MAX_CART_QUANTITY = 20;
 /** An unpaid order is cancelled and its stock returned this long after checkout. */
-export const PAYMENT_WINDOW_MINUTES = 30;
+export const PAYMENT_WINDOW_HOURS = 24;
 /** A maker must accept a paid order within this many days, or it is cancelled (set when the order is paid). */
 export const SELLER_ACCEPT_DEADLINE_DAYS = 3;
 /** The result page re-reads a pending payment this often, for at most this long. */

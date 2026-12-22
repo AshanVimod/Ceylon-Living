@@ -21,6 +21,7 @@ import type {
   SellerOrder,
   SellerOrderStatus,
   Shop,
+  ShopSettings,
   User,
 } from "@/lib/types";
 
@@ -49,6 +50,7 @@ export interface SeedData {
   payouts: Payout[];
   customRequests: CustomRequest[];
   helpfulVotes: HelpfulVote[];
+  settings: ShopSettings;
 }
 
 const SHOP_OWNERS: Record<string, string> = {
@@ -238,6 +240,8 @@ export function buildSeed(now: Date): SeedData {
     payouts: [],
     customRequests: [],
     helpfulVotes: [],
+    // Not a real number: no Sri Lankan number starts with +94 0. An admin sets the real one.
+    settings: { whatsappNumber: "94000000000" },
   };
   const shopBySlug = (slug: string) => shops.find((s) => s.slug === slug)!;
   const productBySlug = (slug: string) => products.find((p) => p.slug === slug)!;

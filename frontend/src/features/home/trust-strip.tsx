@@ -10,8 +10,8 @@ export function TrustStrip() {
           { icon: HandIcon, title: "Every shop reviewed", text: "We check each maker before their shop goes live." },
           {
             icon: ShieldIcon,
-            title: "Secure payment",
-            text: "Pay by card through PayHere. We never see your card details.",
+            title: "Payment checked first",
+            text: "Pay by bank transfer. The maker ships once we confirm it.",
           },
           {
             icon: TruckIcon,

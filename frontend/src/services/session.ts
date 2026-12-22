@@ -15,6 +15,11 @@ export interface Session {
   user: SessionUser;
 }
 
+/** Who is viewing, or null. */
+export async function currentUser(): Promise<SessionUser | null> {
+  return (await getSession())?.user ?? null;
+}
+
 export async function getSession(): Promise<Session | null> {
   const id = (await cookies()).get(DEMO_USER_COOKIE)?.value;
   if (!DEMO_ACCOUNTS.some((a) => a.id === id)) return null;

@@ -1,9 +1,20 @@
 import type { NextRequest } from "next/server";
 import { SEARCH_SUGGESTION_LIMIT } from "@/lib/config";
-import { searchSuggestions } from "@/services/catalogue";
+import { lookupProducts, searchSuggestions } from "@/services/catalogue";
 
-/** Search suggestions for the header, asked for by services/search.ts. */
+const MAX_SLUGS = 50;
+const SLUG = /^[a-z0-9-]{1,80}$/;
+
+/** Search suggestions (?q=) for the header, or short product summaries (?slugs=) for the cart and recently viewed. */
 export async function GET(request: NextRequest) {
-  const q = (request.nextUrl.searchParams.get("q") ?? "").slice(0, 100);
-  return Response.json({ suggestions: await searchSuggestions(q, SEARCH_SUGGESTION_LIMIT) });
+  const params = request.nextUrl.searchParams;
+  const q = params.get("q");
+  if (q !== null) {
+    return Response.json({ suggestions: await searchSuggestions(q.slice(0, 100), SEARCH_SUGGESTION_LIMIT) });
+  }
+  const slugs = (params.get("slugs") ?? "")
+    .split(",")
+    .filter((s) => SLUG.test(s))
+    .slice(0, MAX_SLUGS);
+  return Response.json({ products: await lookupProducts(slugs) });
 }

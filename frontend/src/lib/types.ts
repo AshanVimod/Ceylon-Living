@@ -15,7 +15,7 @@ export type SellerOrderStatus =
   "PENDING_PAYMENT" | "NEW" | "ACCEPTED" | "IN_PROGRESS" | "DISPATCHED" | "COMPLETED" | "CANCELLED" | "REFUNDED";
 /** PENDING until paid; EXPIRED when not paid in time. */
 export type PaymentStatus = "PENDING" | "PAID" | "EXPIRED" | "REFUNDED" | "PARTIALLY_REFUNDED";
-/** PayHere's status for one payment. */
+/** The status of one payment. */
 export type ProviderPaymentStatus = "SUCCESS" | "PENDING" | "CANCELLED" | "FAILED" | "CHARGEDBACK";
 export type RefundStatus = "PENDING" | "SUCCEEDED" | "FAILED";
 export type RefundMethod = "PAYHERE" | "MANUAL";
@@ -205,7 +205,8 @@ export interface Address {
 export interface Order {
   id: string;
   orderNumber: string;
-  customerId: string;
+  /** Missing when the customer ordered without signing in. */
+  customerId?: string;
   /** Snapshot taken at checkout; never re-read from the address book. */
   shippingAddress: Omit<Address, "id" | "userId" | "label">;
   subtotalCents: number;
@@ -352,7 +353,7 @@ export interface Payout {
   createdAt: string;
 }
 
-/** One PayHere payment, from its verified notification. Never holds card details. */
+/** One payment for an order. Never holds card details. */
 export interface Payment {
   id: string;
   orderId: string;
@@ -435,4 +436,10 @@ export interface Upload {
   createdAt: string;
   confirmedAt?: string;
   processedAt?: string;
+}
+
+/** What admins can change about the whole site. */
+export interface ShopSettings {
+  /** Where orders are sent, digits only with the country code (94771234567). Empty turns ordering off. */
+  whatsappNumber: string;
 }

@@ -9,3 +9,5 @@ next-env.d.ts
 .DS_Store
 .vercel/
 .claude/settings.local.json
+# Written by "next dev" on every start
+frontend/AGENTS.md

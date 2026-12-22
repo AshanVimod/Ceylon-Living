@@ -82,6 +82,16 @@ ESLint blocks code that breaks rule 3 or 4. Rules 1, 2 and 5 are checked in revi
 
 Only step 3 changes when the backend arrives.
 
+## Example: ordering on WhatsApp
+
+1. The customer presses "Buy now", or checks out the cart, and gives a delivery address. No account is needed.
+2. `services/orders.ts` works out the price, checks the stock and saves the order as "waiting for payment".
+3. WhatsApp opens with the order number, items and total (`lib/whatsapp.ts`). The address is never in the message.
+4. The customer sends the message, pays by bank transfer and sends the payment slip.
+5. Staff check the bank account by hand, then the maker sends the order.
+
+The WhatsApp number comes from `services/settings.ts`. Without a number, the site takes no orders.
+
 ## Security
 
 The demo has no real sign-in, so it must not be used for real orders or real customer details. The backend must:

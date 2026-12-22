@@ -16,10 +16,12 @@ export interface CartLine {
 interface StoreState {
   cart: CartLine[];
   wishlist: string[];
+  /** The item chosen with "Buy now". It is ordered on its own and leaves the cart as it is. */
+  buyNow: CartLine | null;
 }
 
 const STORAGE_KEY = "ceyliving:v1";
-const EMPTY: StoreState = { cart: [], wishlist: [] };
+const EMPTY: StoreState = { cart: [], wishlist: [], buyNow: null };
 const listeners = new Set<() => void>();
 let state: StoreState = EMPTY;
 let loaded = false;
@@ -34,6 +36,7 @@ function load(): StoreState {
       state = {
         cart: Array.isArray(parsed.cart) ? parsed.cart : [],
         wishlist: Array.isArray(parsed.wishlist) ? parsed.wishlist : [],
+        buyNow: parsed.buyNow ?? null,
       };
     }
   } catch {
@@ -92,6 +95,15 @@ export function addToCart(productSlug: string, sku: string, quantity: number, cu
   commit({ ...current, cart });
 }
 
+export function setBuyNow(productSlug: string, sku: string, quantity: number, customization: Record<string, string>) {
+  const key = lineKey(productSlug, sku, customization);
+  commit({ ...load(), buyNow: { key, productSlug, sku, quantity, customization } });
+}
+
+export function clearBuyNow() {
+  commit({ ...load(), buyNow: null });
+}
+
 export function setQuantity(key: string, quantity: number) {
   const current = load();
   const q = Math.max(1, Math.min(MAX_CART_QUANTITY, quantity));
@@ -121,4 +133,5 @@ export function toggleWishlist(productSlug: string): boolean {
 
 export const selectCartCount = (s: StoreState) => s.cart.reduce((n, l) => n + l.quantity, 0);
 export const selectWishlist = (s: StoreState) => s.wishlist;
+export const selectBuyNow = (s: StoreState) => s.buyNow;
 export const selectCart = (s: StoreState) => s.cart;
