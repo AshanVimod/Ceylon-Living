@@ -12,7 +12,7 @@ export function DataTable({
 }) {
   return (
     <div
-      className="overflow-x-auto rounded-lg border border-line bg-paper-raised"
+      className="relative overflow-x-auto rounded-lg border border-line bg-paper-raised"
       tabIndex={0}
       role="region"
       aria-label={caption}

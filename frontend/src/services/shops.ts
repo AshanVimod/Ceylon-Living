@@ -11,7 +11,8 @@ import { requireRole } from "./session";
 
 // Shops and items of every status, for seller and admin pages. Public pages use catalogue.ts.
 
-const oldestFirst = (a: { createdAt: string }, b: { createdAt: string }) => a.createdAt.localeCompare(b.createdAt);
+type Dated = { id: string; createdAt: string };
+const oldestFirst = (a: Dated, b: Dated) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
 
 export async function listShops(): Promise<Shop[]> {
   return mockData().shops.toSorted(oldestFirst);
