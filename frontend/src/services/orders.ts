@@ -1,6 +1,7 @@
 import "server-only";
 import { summarizeCart } from "@/lib/cart-summary";
-import { PAYMENT_WINDOW_HOURS } from "@/lib/config";
+import { BUYER_DATA_VISIBLE_DAYS, PAYMENT_WINDOW_HOURS } from "@/lib/config";
+import { daysSince } from "@/lib/format";
 import type { CustomizationField, Order, OrderItem, SellerOrder } from "@/lib/types";
 import type { CheckoutInput } from "@/lib/validation/checkout";
 import { orderMessage, whatsappLink } from "@/lib/whatsapp";
@@ -139,4 +140,51 @@ export async function placeOrder(input: CheckoutInput, customerId?: string): Pro
     });
   }
   return (await findPlacedOrder(orderId))!;
+}
+
+export interface OrderWithParts {
+  order: Order;
+  sellerOrders: { sellerOrder: SellerOrder; items: OrderItem[] }[];
+}
+
+function withParts(order: Order): OrderWithParts {
+  const { sellerOrders, orderItems } = mockData();
+  return {
+    order,
+    sellerOrders: sellerOrders
+      .filter((so) => so.orderId === order.id)
+      .map((so) => ({ sellerOrder: so, items: orderItems.filter((i) => i.sellerOrderId === so.id) })),
+  };
+}
+
+export async function ordersOfCustomer(customerId: string): Promise<OrderWithParts[]> {
+  return mockData()
+    .orders.filter((o) => o.customerId === customerId)
+    .sort((a, b) => b.placedAt.localeCompare(a.placedAt))
+    .map(withParts);
+}
+
+/** The customer's own order. Other people's orders are not found. */
+export async function customerOrder(customerId: string, orderNumber: string): Promise<OrderWithParts | undefined> {
+  return (await ordersOfCustomer(customerId)).find((o) => o.order.orderNumber === orderNumber);
+}
+
+/** A shop's paid orders, latest change first. Sellers don't see orders that still wait for payment. */
+export async function ordersOfShop(shopId: string) {
+  const { orders, sellerOrders, orderItems } = mockData();
+  const paid = orders.filter((o) => o.paidAt);
+  return sellerOrders
+    .filter((so) => so.shopId === shopId)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .flatMap((so) => {
+      const order = paid.find((o) => o.id === so.orderId);
+      return order ? [{ sellerOrder: so, order, items: orderItems.filter((i) => i.sellerOrderId === so.id) }] : [];
+    });
+}
+
+/** Sellers see where to send an order until some weeks after delivery, and never for cancelled orders. */
+export function buyerContactFor(so: SellerOrder, order: Order): Order["shippingAddress"] | undefined {
+  if (["PENDING_PAYMENT", "CANCELLED", "REFUNDED"].includes(so.status)) return undefined;
+  if (so.completedAt && daysSince(so.completedAt) > BUYER_DATA_VISIBLE_DAYS) return undefined;
+  return order.shippingAddress;
 }

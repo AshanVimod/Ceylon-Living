@@ -216,8 +216,10 @@ export interface Order {
   paymentStatus: PaymentStatus;
   /** When an unpaid order is cancelled and its stock returned. Only orders placed through checkout have one. */
   expiresAt?: string;
-  /** When the verified payment notification marked it PAID. */
+  /** When an admin saw the money in the bank account and marked the order paid. */
   paidAt?: string;
+  /** The bank reference of that transfer. */
+  paymentReference?: string;
 }
 
 export interface SellerOrder {
@@ -311,7 +313,7 @@ export interface Report {
 
 export interface AuditLogEntry {
   id: string;
-  /** Missing when the worker made the change (a scheduled job); the reason names the job. */
+  /** Missing when the site made the change by itself (a scheduled job); the reason names the job. */
   actorId?: string;
   action: string;
   targetType: string;
@@ -320,9 +322,9 @@ export interface AuditLogEntry {
   before?: unknown;
   after?: unknown;
   createdAt: string;
-  /** The request that made the change. Missing for the worker and for older rows. */
+  /** The request that made the change. Not set in the demo. */
   requestId?: string;
-  /** The caller's IP as a keyed hash, never the IP. Missing for the worker and older rows. */
+  /** The caller's IP as a keyed hash, never the IP. Not set in the demo. */
   ipHash?: string;
 }
 

@@ -1,6 +1,12 @@
 "use client";
 
-import { createCustomRequestAction } from "@/services/request-actions";
+import {
+  createCustomRequestAction,
+  declineRequestAction,
+  quoteRequestAction,
+  respondToQuoteAction,
+} from "@/services/request-actions";
+import { ConfirmAction } from "@/components/forms/confirm-action";
 import { ActionForm, FormInput, FormSelect, FormTextArea } from "@/components/forms/action-form";
 
 /** Ask a maker for something made to order. No contact details; replies arrive in the account. */
@@ -30,5 +36,58 @@ export function CustomRequestForm({
       />
       <FormInput label="Budget (LKR)" name="budget" inputMode="decimal" helper="Optional" />
     </ActionForm>
+  );
+}
+
+export function QuoteForm({ requestId }: { requestId: string }) {
+  return (
+    <ActionForm action={quoteRequestAction} submitLabel="Send quote" pendingLabel="Sending…">
+      <input type="hidden" name="requestId" value={requestId} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormInput label="Price (LKR)" name="price" inputMode="decimal" required />
+        <FormInput label="Days to make" name="days" inputMode="numeric" required />
+      </div>
+      <FormTextArea
+        label="Message (optional)"
+        name="message"
+        maxLength={500}
+        helper="What’s included, materials, anything you need from them."
+      />
+    </ActionForm>
+  );
+}
+
+export function DeclineRequestButton({ requestId }: { requestId: string }) {
+  return (
+    <ConfirmAction
+      action={declineRequestAction}
+      label="Decline"
+      title="Decline this request?"
+      description="The customer is told your reason. Be kind; they may come back for something else."
+      fields={{ requestId }}
+      reason={{ label: "Reason (shown to the customer)", helper: "5–300 characters." }}
+      confirmLabel="Decline request"
+      tone="secondary"
+    />
+  );
+}
+
+export function QuoteResponse({ requestId }: { requestId: string }) {
+  return (
+    <div className="flex flex-wrap gap-3">
+      <ActionForm action={respondToQuoteAction} submitLabel="Accept quote" pendingLabel="Accepting…">
+        <input type="hidden" name="requestId" value={requestId} />
+        <input type="hidden" name="response" value="accept" />
+      </ActionForm>
+      <ActionForm
+        action={respondToQuoteAction}
+        submitLabel="Decline"
+        submitVariant="secondary"
+        pendingLabel="Declining…"
+      >
+        <input type="hidden" name="requestId" value={requestId} />
+        <input type="hidden" name="response" value="decline" />
+      </ActionForm>
+    </div>
   );
 }

@@ -108,7 +108,10 @@ export function NotificationBell({ items, unread }: { items: Notification[]; unr
                   className="flex flex-col px-4 py-2.5 hover:bg-sage focus-visible:outline-offset-[-2px]"
                 >
                   <span className={`text-[0.95rem] ${n.readAt ? "" : "font-semibold"}`}>{n.title}</span>
-                  <span className="text-xs text-ink-soft">{relative(n.createdAt)}</span>
+                  {/* The minute can change between the server and the browser. */}
+                  <span className="text-xs text-ink-soft" suppressHydrationWarning>
+                    {relative(n.createdAt)}
+                  </span>
                 </Link>
               </li>
             ))}

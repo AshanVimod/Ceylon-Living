@@ -96,7 +96,7 @@ export const restrictionSchema = z
 export const reportResolutionSchema = z.object({
   reportId: id,
   status: z.enum(["RESOLVED", "DISMISSED"]),
-  resolution: reason(T.reasonMin, T.reasonMax),
+  reason: reason(T.reasonMin, T.reasonMax),
 });
 
 export type ReviewInput = Loose<z.infer<typeof reviewSchema>>;

@@ -6,7 +6,7 @@ import { MATERIAL_LABELS, MATERIALS, STYLE_LABELS, STYLES } from "@/lib/catalogu
 import { PRICE_CHIPS } from "@/lib/config";
 import { categories } from "@/lib/categories";
 
-// The catalogue filter controls (build spec T08, section 3.3). Filters live in the address so links can be shared.
+// The catalogue filter controls. Filters live in the address so links can be shared.
 
 /** Reads and writes the filter query parameters from Section 3.3 of the spec. */
 export function useFilterParams() {

@@ -32,6 +32,12 @@ export async function requireActor(): Promise<SessionUser> {
   return user;
 }
 
+export async function requireAdmin(): Promise<SessionUser> {
+  const user = await requireActor();
+  if (user.role !== "ADMIN") throw new UserError("Only admins can do this.");
+  return user;
+}
+
 export function parseInput<T extends z.ZodType>(schema: T, input: unknown): z.infer<T> {
   const result = schema.safeParse(input);
   if (result.success) return result.data;

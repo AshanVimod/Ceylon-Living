@@ -51,7 +51,7 @@ export const RATE_LIMITS = {
   application: { max: 3, windowMs: DAY_MS },
   customRequest: { max: 5, windowMs: DAY_MS },
   vote: { max: 60, windowMs: HOUR_MS },
-  // Build spec 9.1: checkout is limited to 10 a minute per user.
+  // Checkout is limited to 10 a minute per user.
   checkout: { max: 10, windowMs: 60_000 },
   // Revealing bank details: per admin, and failed attempts (a wrong password or a refused role) per person.
   payoutReveal: { max: 60, windowMs: HOUR_MS },
@@ -74,7 +74,7 @@ export const TEXT_LIMITS = {
   reportDetailsMax: 500,
 } as const;
 
-/** What an upload may be. The worker checks the real file against the same limits. */
+/** What an upload may be. The photo is made smaller before it is sent. */
 export const UPLOAD_LIMITS = {
   types: ["image/jpeg", "image/png", "image/webp"] as const,
   maxBytes: 8 * 1024 * 1024,

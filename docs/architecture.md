@@ -88,13 +88,16 @@ Only step 3 changes when the backend arrives.
 2. `services/orders.ts` works out the price, checks the stock and saves the order as "waiting for payment".
 3. WhatsApp opens with the order number, items and total (`lib/whatsapp.ts`). The address is never in the message.
 4. The customer sends the message, pays by bank transfer and sends the payment slip.
-5. Staff check the bank account by hand, then the maker sends the order.
+5. An admin checks the bank account, then presses "Payment received" on the Payments page (`features/admin`).
+6. The maker sees the order for the first time, accepts it and sends it.
 
-The WhatsApp number comes from `services/settings.ts`. Without a number, the site takes no orders.
+An admin sets the WhatsApp number on the Settings page. Without a number, the site takes no orders.
 
 ## Security
 
-The demo has no real sign-in, so it must not be used for real orders or real customer details. The backend must:
+The demo has no real sign-in: anyone can choose a demo account, even the admin. So demo sign-in is off on a published
+site, unless `ENABLE_DEMO_LOGIN=true` is set, and the demo must not be used for real orders or real customer details.
+The data is kept in memory and starts again when the site restarts. The backend must:
 
 - check who the person is, and their role, on the server for every action;
 - take prices, stock and totals from the database, never from the browser;

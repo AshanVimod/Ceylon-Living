@@ -14,4 +14,6 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:3000. `npm run check` runs the format, code, type and test checks.
+Then open http://localhost:3000. On the sign-in page, choose a demo account to see the customer, seller or admin pages.
+
+`npm run check` runs the format, code, type and test checks.

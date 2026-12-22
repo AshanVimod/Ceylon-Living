@@ -219,7 +219,7 @@ export function buildSeed(now: Date): SeedData {
     payoutAccounts: shops.map((shop) => ({
       shopId: shop.id,
       bankName: "Demo Bank",
-      branch: "Demo branch",
+      branch: "Demo",
       accountName: shop.ownerName,
       accountLast4: "4821",
       createdAt: shop.createdAt,
