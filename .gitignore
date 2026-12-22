@@ -1,0 +1,11 @@
+node_modules/
+.next/
+coverage/
+next-env.d.ts
+*.tsbuildinfo
+.env*
+!.env.example
+*.pem
+.DS_Store
+.vercel/
+.claude/settings.local.json
