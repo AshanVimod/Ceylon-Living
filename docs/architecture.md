@@ -64,6 +64,44 @@ flowchart TD
 
 Arrows point from the code that uses something to the code it uses. A missing arrow means "not allowed".
 
+## Where do I change this?
+
+Folders are inside `frontend/src/`.
+
+| To change                                 | Open                                                         | Its data and rules                               |
+| ----------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------ |
+| Home page                                 | `features/home`                                              | `services/catalogue.ts`                          |
+| Shop, category and search pages, filters  | `features/catalogue`                                         | `services/catalogue.ts`, `lib/catalogue.ts`      |
+| Product page, "Buy now"                   | `features/product`                                           | `services/catalogue.ts`                          |
+| Reviews, questions, reports               | `features/reviews`, `features/questions`, `features/reports` | `services/community*.ts`                         |
+| Cart                                      | `features/cart`                                              | `services/cart.ts`                               |
+| Checkout, WhatsApp message                | `features/checkout`, `lib/whatsapp.ts`                       | `services/orders.ts`                             |
+| Maker list, a shop's public page          | `features/shop`                                              | `services/catalogue.ts`                          |
+| Applying to open a shop                   | `features/apply`                                             | `services/application*.ts`                       |
+| Seller pages: items, orders, shop profile | `features/seller`                                            | `services/shop*.ts`, `services/order*.ts`        |
+| Custom requests and quotes                | `features/requests`                                          | `services/request*.ts`                           |
+| Customer account pages                    | `features/account`                                           | `services/account*.ts`                           |
+| Admin pages                               | `features/admin`                                             | `services/moderation*.ts`, `payment*`, `payout*` |
+| WhatsApp number                           | the Settings page of the site, as an admin                   | `services/settings*.ts`                          |
+| Sign-in                                   | `features/sign-in`                                           | `services/session*.ts`                           |
+| About, help and "sell with us" text       | `features/information`                                       |                                                  |
+| Header, footer, menus                     | `components/layout`                                          |                                                  |
+| Buttons, fields, dialogs, tables          | `components/forms`, `components/ui`                          |                                                  |
+| Colours, fonts                            | `app/globals.css`                                            |                                                  |
+| Commission, delivery fee, time limits     | `lib/config.ts`                                              |                                                  |
+| Categories, districts                     | `lib/categories.ts`, `lib/districts.ts`                      |                                                  |
+| What a form accepts                       | `lib/validation`                                             |                                                  |
+| Sample shops, items and people            | `mocks`                                                      |                                                  |
+
+In `services/`, `orders.ts` reads and `order-actions.ts` changes. The other pairs work the same way.
+
+## Adding a page
+
+1. Put the page in the folder of its task, for example `features/cart/gift-page.tsx`.
+2. Get its data through a function in `services/`.
+3. Add the address: `app/gift/page.tsx`, one line that shows the page.
+4. Run `npm run check`.
+
 ## Rules
 
 1. **One task, one folder.** To change the cart, open `features/cart`.
@@ -92,6 +130,19 @@ Only step 3 changes when the backend arrives.
 6. The maker sees the order for the first time, accepts it and sends it.
 
 An admin sets the WhatsApp number on the Settings page. Without a number, the site takes no orders.
+
+## Who may do what
+
+| Person   | May                                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------ |
+| Visitor  | Look around, and order on WhatsApp.                                                                    |
+| Customer | Also follow orders, review what arrived, ask questions, and apply to open a shop.                      |
+| Seller   | Manage only their own shop, items and orders.                                                          |
+| Admin    | Decide on applications, items and reports; suspend shops and people; confirm payments; record payouts. |
+
+A person becomes a seller only when an admin approves the application. The new shop goes live after its profile, first
+item and payout account are filled in, and its first items wait for an admin too. `services/marketplace.test.ts` checks
+this from application to delivery.
 
 ## Security
 
