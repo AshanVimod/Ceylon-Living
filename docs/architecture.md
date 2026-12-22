@@ -21,12 +21,12 @@ flowchart LR
 
 ## Technology
 
-| Part    | Choice                           | Why                                                   |
-| ------- | -------------------------------- | ----------------------------------------------------- |
-| Website | Next.js 16, React 19, TypeScript | Same as the existing site, so the design moves as is. |
-| Styles  | Tailwind CSS 4                   | Same colours, fonts and spacing as the existing site. |
-| Checks  | ESLint, Prettier, Vitest         | Format, code rules and tests run with one command.    |
-| Backend | Decided when that phase starts   | Not needed while the site uses sample data.           |
+| Part    | Choice                           | Why                                                |
+| ------- | -------------------------------- | -------------------------------------------------- |
+| Website | Next.js 16, React 19, TypeScript | Fast pages, and one language for the whole site.   |
+| Styles  | Tailwind CSS 4                   | One shared set of colours, fonts and spacing.      |
+| Checks  | ESLint, Prettier, Vitest         | Format, code rules and tests run with one command. |
+| Backend | Decided when that phase starts   | Not needed while the site uses sample data.        |
 
 ## Folders
 
