@@ -51,7 +51,7 @@ async function Payouts() {
                 </Td>
                 <Td className="tabular-nums">{p.sellerOrderIds.length}</Td>
                 <Td className="tabular-nums">{formatLkr(p.commissionCents)}</Td>
-                <Td className="font-semibold tabular-nums">{formatLkr(p.netCents)}</Td>
+                <Td className="font-semibold whitespace-nowrap tabular-nums">{formatLkr(p.netCents)}</Td>
                 <Td>
                   <StatusBadge
                     status={p.status}

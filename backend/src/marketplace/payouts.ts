@@ -26,6 +26,22 @@ export async function unpaidEarnings(shopId: string) {
   });
 }
 
+/** How many shops wait for a bank transfer: a statement is ready, or their orders can go on one. */
+export const shopsToPay = (): Promise<number> =>
+  database().shop.count({
+    where: {
+      OR: [
+        { payouts: { some: { status: "SCHEDULED" } } },
+        {
+          payoutAccount: { isNot: null },
+          sellerOrders: {
+            some: { ...DELIVERED, completedAt: { lte: new Date(Date.now() - PAYOUT_HOLD_DAYS * MS.day) } },
+          },
+        },
+      ],
+    },
+  });
+
 /** The newest payouts first, of one shop or of all. */
 export async function listPayouts(shopId?: string) {
   const rows = await database().payout.findMany({

@@ -42,7 +42,9 @@ export function PersonCheck({ siteKey, always = false }: { siteKey: string; alwa
     // Runs again once the script is ready (`ready`); on a later visit the script is already there.
     const api = window.turnstile;
     if (!shown || !api || !box.current) return;
-    widget.current = api.render(box.current, { sitekey: siteKey, theme: "light", size: "flexible" });
+    // The flexible check is at least 300px wide, more than a very small phone has.
+    const size = box.current.clientWidth < 300 ? "compact" : "flexible";
+    widget.current = api.render(box.current, { sitekey: siteKey, theme: "light", size });
     return () => {
       if (widget.current) api.remove(widget.current);
       widget.current = null;

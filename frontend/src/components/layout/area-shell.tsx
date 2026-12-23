@@ -52,7 +52,7 @@ export function PageTitle({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mb-8 flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="max-w-2xl">
         <h1 className="text-[2rem] sm:text-[2.4rem]">{title}</h1>
         {description ? <p className="mt-2 text-ink-soft">{description}</p> : null}

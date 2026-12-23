@@ -6,6 +6,7 @@ import { AUTO_HIDE_REPORT_THRESHOLD, MS } from "../rules";
 import { limitUse } from "../security/attempts";
 import { assertChanged, assertMove, isDuplicate, type Flow } from "./flow";
 import { audit, notify, notifyAdmins } from "./messages";
+import { shopsToPay } from "./payouts";
 import { plain } from "./rows";
 
 // What people report, and what admins do about posts and people. Admins hide or delete posts but never edit them.
@@ -387,6 +388,7 @@ export async function adminCounts() {
   const [
     paymentsToCheck,
     refundsToSend,
+    waitingShops,
     pendingApplications,
     pendingProducts,
     reported,
@@ -395,6 +397,7 @@ export async function adminCounts() {
   ] = await Promise.all([
     db.order.count({ where: { paymentStatus: "PENDING" } }),
     db.sellerOrder.count({ where: { status: "CANCELLED", order: { paidAt: { not: null } } } }),
+    shopsToPay(),
     db.sellerApplication.count({ where: { status: "PENDING" } }),
     db.product.count({ where: { status: "PENDING_REVIEW" } }),
     db.report.groupBy({ by: ["targetType", "targetId"], where: { status: "OPEN" }, _count: true }),
@@ -406,6 +409,7 @@ export async function adminCounts() {
   return {
     paymentsToCheck,
     refundsToSend,
+    shopsToPay: waitingShops,
     pendingApplications,
     pendingProducts,
     openReports: reported.reduce((sum, r) => sum + r._count, 0),

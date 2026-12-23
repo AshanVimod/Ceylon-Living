@@ -27,6 +27,11 @@ async function Reviews() {
           {r.comment ? (
             <p className="mt-2 max-w-prose whitespace-pre-line [overflow-wrap:anywhere]">{r.comment}</p>
           ) : null}
+          {r.sellerReply ? (
+            <p className="mt-3 max-w-prose whitespace-pre-line border-l-2 border-forest pl-4 text-ink-soft [overflow-wrap:anywhere]">
+              <span className="font-semibold text-ink">Your reply:</span> {r.sellerReply}
+            </p>
+          ) : null}
           <details className="mt-4" open={!r.sellerReply}>
             <summary className="cursor-pointer font-semibold text-forest">
               {r.sellerReply ? "Edit your reply" : "Reply"}

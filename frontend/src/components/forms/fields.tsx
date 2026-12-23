@@ -2,7 +2,6 @@
 
 import { useId, useState } from "react";
 import { EyeIcon } from "@/components/ui/icons";
-import { useHydrated } from "@/lib/use-hydrated";
 
 interface FieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -113,77 +112,5 @@ export function TextArea({
         </p>
       ) : null}
     </div>
-  );
-}
-
-/** A form that validates required fields on submit and shows a confirmation, since the API isn't connected yet. */
-export function DemoForm({
-  children,
-  submitLabel,
-  successTitle,
-  successText,
-}: {
-  children: React.ReactNode;
-  submitLabel: string;
-  successTitle: string;
-  successText: string;
-}) {
-  const [state, setState] = useState<"idle" | "sending" | "sent" | "invalid">("idle");
-  const hydrated = useHydrated();
-
-  function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    if (!form.checkValidity()) {
-      setState("invalid");
-      form
-        .querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>("input, textarea, select")
-        .forEach((el) => el.setAttribute("aria-invalid", String(!el.checkValidity())));
-      form.querySelector<HTMLElement>(":invalid")?.focus();
-      return;
-    }
-    setState("sending");
-    window.setTimeout(() => setState("sent"), 700);
-  }
-
-  if (state === "sent") {
-    return (
-      <div
-        role="status"
-        className="rounded-lg border border-forest/30 bg-sage p-6 animate-[toast-in_300ms_var(--ease-out-soft)]"
-      >
-        <h3 className="font-display text-2xl">{successTitle}</h3>
-        <p className="mt-2 text-ink-soft">{successText}</p>
-      </div>
-    );
-  }
-
-  return (
-    <form
-      method="post" // POST, so nothing typed reaches the address bar if it is sent before the page is ready
-      onSubmit={onSubmit}
-      noValidate
-      className="space-y-5"
-    >
-      {state === "invalid" ? (
-        <p role="alert" className="rounded-md bg-lacquer/10 px-4 py-3 text-sm text-lacquer">
-          Some required fields are empty or invalid. They are marked below.
-        </p>
-      ) : null}
-      {children}
-      <button
-        type="submit"
-        disabled={state === "sending" || !hydrated}
-        className="inline-flex h-12 items-center gap-2 rounded-full bg-forest px-7 font-semibold text-paper transition-[background-color,transform] hover:bg-forest-deep active:scale-[0.98] disabled:opacity-60"
-      >
-        {state === "sending" ? (
-          <span
-            className="size-4 animate-spin rounded-full border-2 border-paper/40 border-t-paper"
-            aria-hidden="true"
-          />
-        ) : null}
-        {state === "sending" ? "Sending…" : submitLabel}
-      </button>
-    </form>
   );
 }

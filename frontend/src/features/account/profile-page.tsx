@@ -144,7 +144,7 @@ async function Profile() {
             >
               {initials(user.name)}
             </span>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-44">
               <p className="font-display text-2xl [overflow-wrap:anywhere]">{user.name}</p>
               <p className="flex flex-wrap items-center gap-x-3 text-ink-soft">
                 <span className="[overflow-wrap:anywhere]">{user.email}</span>

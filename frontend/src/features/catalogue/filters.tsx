@@ -63,12 +63,12 @@ export function ResultsToolbar({ total, categories }: { total: number; categorie
           {total} {total === 1 ? "piece" : "pieces"}
         </span>
       </p>
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 max-w-full items-center gap-2">
         <button
           ref={triggerRef}
           type="button"
           onClick={() => setOpen(true)}
-          className="flex h-11 items-center gap-2 rounded-full border border-line bg-paper-raised px-4 text-sm font-semibold hover:border-ink-soft lg:hidden"
+          className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-line bg-paper-raised px-4 text-sm font-semibold hover:border-ink-soft lg:hidden"
         >
           <SlidersIcon size={18} />
           Filters{count > 0 ? ` (${count})` : ""}
@@ -82,14 +82,14 @@ export function ResultsToolbar({ total, categories }: { total: number; categorie
             Clear filters
           </button>
         ) : null}
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex min-w-0 items-center gap-2 text-sm">
           <span className="text-ink-soft max-sm:sr-only">Sort by</span>
           <select
             value={params.get("sort") ?? "featured"}
             onChange={(e) =>
               update((p) => (e.target.value === "featured" ? p.delete("sort") : p.set("sort", e.target.value)))
             }
-            className="h-11 rounded-full border border-line bg-paper-raised pl-4 pr-8 font-medium focus:border-forest focus:outline-none"
+            className="h-11 min-w-0 rounded-full border border-line bg-paper-raised pl-4 pr-8 font-medium focus:border-forest focus:outline-none"
           >
             {SORTS.map((s) => (
               <option key={s.value} value={s.value}>

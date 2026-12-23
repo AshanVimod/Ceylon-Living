@@ -31,7 +31,7 @@ async function Users({ searchParams }: { searchParams: PageProps<"/admin/users">
           type="search"
           defaultValue={q}
           placeholder="Name or email"
-          className="h-11 flex-1 rounded-full border border-line bg-paper-raised px-4 focus:border-forest focus:outline-none"
+          className="h-11 min-w-0 flex-1 rounded-full border border-line bg-paper-raised px-4 focus:border-forest focus:outline-none"
         />
         <input type="hidden" name="role" value={role} />
         <button type="submit" className="h-11 rounded-full bg-forest px-5 text-sm font-semibold text-paper">

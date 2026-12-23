@@ -28,11 +28,7 @@ async function EditItem({ params }: { params: PageProps<"/admin/products/[id]/ed
       <PageTitle
         title={product.title}
         description="Correct a seller’s item. It keeps its status, and the seller gets a message with your reason."
-        action={
-          <div>
-            <StatusBadge status={product.status} />
-          </div>
-        }
+        action={<StatusBadge status={product.status} />}
       />
       <ProductForm categories={await getCategories()} product={product} asAdmin />
     </>

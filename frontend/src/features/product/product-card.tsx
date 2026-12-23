@@ -53,7 +53,8 @@ export function ProductCard({ product, morph = false, priority = false, sizes, t
     <article className="group relative">
       <Link href={`/p/${product.slug}`} className="block rounded-[3px] focus-visible:outline-offset-4">
         {morph ? <ViewTransition name={`product-${product.slug}`}>{photo}</ViewTransition> : photo}
-        <div className="pointer-events-none absolute left-2 top-2 z-10">
+        {/* Leaves room for the heart on the right. */}
+        <div className="pointer-events-none absolute left-2 right-13 top-2 z-10 max-sm:left-1.5 max-sm:[&_span]:px-1.5 max-sm:[&_span]:text-[11px]">
           <BadgeList product={product} />
         </div>
         <div className="mt-3 space-y-1">

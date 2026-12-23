@@ -134,8 +134,9 @@ async function OrderDetail({ params }: { params: PageProps<"/account/orders/[ord
             Delivery address
           </h2>
           <address className="mt-2 not-italic text-ink-soft">
-            {a.recipientName}, {a.line1}
-            {a.line2 ? `, ${a.line2}` : ""}, {a.city}, {a.district} {a.postalCode}. {a.phone}
+            {[a.recipientName, a.line1, a.line2, a.city, a.district, a.postalCode].filter(Boolean).join(", ")}
+            <br />
+            {a.phone}
           </address>
         </section>
       </div>

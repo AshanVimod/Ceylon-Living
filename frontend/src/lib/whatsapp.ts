@@ -15,6 +15,15 @@ export function orderMessage({ orderNumber, totalCents, items }: OrderForMessage
   );
 }
 
+/** A question for CeyLiving, from the Help page. */
+export function contactMessage({ name, order, message }: { name: string; order: string; message: string }): string {
+  return [
+    `Hello CeyLiving, this is ${name.trim()}.`,
+    ...(order.trim() ? [`Order: ${order.trim()}`] : []),
+    message.trim(),
+  ].join("\n");
+}
+
 /** Opens a WhatsApp chat with `number` (digits only, with the country code). The customer still presses Send. */
 export function whatsappLink(number: string, message: string): string {
   return `https://wa.me/${number.replace(/\D/g, "")}?text=${encodeURIComponent(message)}`;

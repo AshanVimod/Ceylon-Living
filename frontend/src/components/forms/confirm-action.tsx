@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import { CloseIcon } from "@/components/ui/icons";
 import type { ActionResult, ActionState } from "@/lib/action-result";
 import { TEXT_LIMITS } from "@/lib/config";
@@ -35,12 +35,25 @@ export function ConfirmAction(props: ConfirmActionProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const tone = props.tone ?? "primary";
+  // `round` gives the next use an empty form.
+  const [done, setDone] = useState({ round: 0, message: "" });
+
+  /** Closes the dialog when the action worked; its message then shows next to the button. */
+  async function run(state: ActionState, form: FormData) {
+    const result = await props.action(state, form);
+    if (result?.ok) {
+      ref.current?.close();
+      setDone((d) => ({ round: d.round + 1, message: result.message ?? "Saved." }));
+    }
+    return result;
+  }
+
   return (
     <>
       <button
         type="button"
         onClick={() => ref.current?.showModal()}
-        className={`inline-flex h-11 items-center rounded-full px-5 text-sm font-semibold transition-colors ${triggerTone[tone]}`}
+        className={`inline-flex h-11 items-center rounded-full px-5 text-sm whitespace-nowrap font-semibold transition-colors ${triggerTone[tone]}`}
       >
         {props.label}
       </button>
@@ -65,7 +78,8 @@ export function ConfirmAction(props: ConfirmActionProps) {
         <div className="px-6 py-5">
           <p className="mb-5 text-ink-soft">{props.description}</p>
           <ActionForm
-            action={props.action}
+            key={done.round}
+            action={run}
             submitLabel={props.confirmLabel}
             pendingLabel="Working…"
             submitVariant={tone === "danger" ? "danger" : "primary"}
@@ -98,6 +112,11 @@ export function ConfirmAction(props: ConfirmActionProps) {
           </ActionForm>
         </div>
       </dialog>
+      {done.message ? (
+        <p role="status" className="basis-full text-sm text-ink-soft">
+          {done.message}
+        </p>
+      ) : null}
     </>
   );
 }

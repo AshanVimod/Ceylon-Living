@@ -19,8 +19,9 @@ const mobileSellLinkClass =
 export async function SiteHeader() {
   const categories = await getCategories();
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-paper/95 backdrop-blur-sm supports-[backdrop-filter]:bg-paper/85">
-      <div className="mx-auto flex max-w-[1320px] items-center gap-3 px-4 pt-2 pb-2 sm:px-6 lg:gap-8 lg:pt-3 lg:pb-1">
+    // The blur is on a layer of its own. On the header itself it would trap the phone menu inside the header.
+    <header className="sticky top-0 z-40 border-b border-line before:absolute before:inset-0 before:-z-10 before:bg-paper/95 before:backdrop-blur-sm supports-[backdrop-filter]:before:bg-paper/85">
+      <div className="mx-auto flex max-w-[1320px] items-center gap-3 px-4 max-[359px]:gap-1 pt-2 pb-2 sm:px-6 lg:gap-8 lg:pt-3 lg:pb-1">
         <div className="-ml-2 lg:hidden">
           <MobileMenu
             categories={categories}
@@ -41,7 +42,7 @@ export async function SiteHeader() {
           <SearchBox />
         </div>
         {/* The session is read on the server; the placeholder holds its space so nothing signed-out flashes. */}
-        <div className="ml-auto -mr-2 flex items-center gap-2">
+        <div className="ml-auto -mr-2 flex items-center gap-2 max-[359px]:gap-0">
           <Suspense fallback={<HeaderAuthPlaceholder />}>
             <HeaderAuth />
           </Suspense>

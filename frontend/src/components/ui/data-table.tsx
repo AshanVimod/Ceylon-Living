@@ -1,6 +1,9 @@
 import Link from "next/link";
 
-/** Simple accessible table: caption, header cells with scope, and horizontal scroll inside its own box on phones. */
+/**
+ * Simple accessible table: caption and header cells with scope. Where it doesn't fit, as on phones, every row becomes a
+ * card and each value gets its header in front (`.data-table` in globals.css).
+ */
 export function DataTable({
   caption,
   headers,
@@ -10,12 +13,14 @@ export function DataTable({
   headers: string[];
   children: React.ReactNode;
 }) {
+  const labels = Object.fromEntries(headers.map((h, i) => [`--label-${i + 1}`, JSON.stringify(h)]));
   return (
     <div
-      className="relative overflow-x-auto rounded-lg border border-line bg-paper-raised"
+      className="data-table relative overflow-x-auto rounded-lg border border-line bg-paper-raised"
       tabIndex={0}
       role="region"
       aria-label={caption}
+      style={labels as React.CSSProperties}
     >
       <table className="w-full min-w-[640px] text-left text-[0.95rem]">
         <caption className="sr-only">{caption}</caption>

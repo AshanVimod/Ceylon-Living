@@ -16,5 +16,5 @@ export {
 
 export async function adminWaitingTotal(): Promise<number> {
   const c = await adminCounts();
-  return c.paymentsToCheck + c.refundsToSend + c.pendingApplications + c.pendingProducts + c.openReports;
+  return c.paymentsToCheck + c.refundsToSend + c.shopsToPay + c.pendingApplications + c.pendingProducts + c.openReports;
 }

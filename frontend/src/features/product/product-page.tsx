@@ -217,8 +217,8 @@ async function ProductContent({ params }: { params: PageProps<"/p/[productSlug]"
             </Link>
           </section>
           <div className="mt-4 flex flex-wrap gap-x-4">
-            <ReportButton targetType="PRODUCT" targetId={product.id} label="this item" />
-            <ReportButton targetType="SHOP" targetId={shop.id} label={shop.name} />
+            <ReportButton targetType="PRODUCT" targetId={product.id} label="this item" text="Report this item" />
+            <ReportButton targetType="SHOP" targetId={shop.id} label={shop.name} text="Report this shop" />
           </div>
         </div>
       </div>

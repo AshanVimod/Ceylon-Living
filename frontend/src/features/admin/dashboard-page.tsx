@@ -11,6 +11,8 @@ async function Dashboard() {
   const c = await adminCounts();
   const tiles = [
     { label: "Payments to check", value: c.paymentsToCheck, href: "/admin/payments" },
+    { label: "Refunds to send", value: c.refundsToSend, href: "/admin/payments" },
+    { label: "Shops to pay", value: c.shopsToPay, href: "/admin/payouts" },
     { label: "Applications waiting", value: c.pendingApplications, href: "/admin/applications" },
     { label: "Items waiting for approval", value: c.pendingProducts, href: "/admin/products" },
     { label: "Open reports", value: c.openReports, href: "/admin/reports" },

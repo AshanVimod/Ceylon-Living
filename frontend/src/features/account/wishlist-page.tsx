@@ -13,7 +13,7 @@ function WishlistBody() {
   return (
     <>
       <h1 className="text-[2.4rem] sm:text-[3rem]">Wishlist</h1>
-      <p className="mt-2 mb-8 text-ink-soft">Saved on this device. Sign in to keep it across devices.</p>
+      <p className="mt-2 mb-8 text-ink-soft">Saved on this device.</p>
       <WishlistView />
     </>
   );

@@ -21,6 +21,7 @@ import {
   recordRefund,
   setWhatsAppNumber,
 } from "./index";
+import { shopsToPay } from "./payouts";
 
 useTestDatabase({ marketplace: true });
 
@@ -216,7 +217,11 @@ describe("from paid to delivered", () => {
     expect(new Set(payouts.map((p) => p.shopId)).size).toBe(payouts.length);
     const { id, grossCents, commissionCents, netCents } = payouts[0]!;
     expect(netCents).toBe(grossCents - commissionCents);
+    // Every one of these shops waits for its bank transfer, until the payout is marked paid.
+    const waiting = await shopsToPay();
+    expect(waiting).toBe(payouts.filter((p) => p.status === "SCHEDULED").length);
     await markPayoutPaid(ADMIN, id, "OUT-9");
+    expect(await shopsToPay()).toBe(waiting - 1);
     await expect(markPayoutPaid(ADMIN, id, "OUT-9")).rejects.toThrow("Only scheduled");
   });
 });

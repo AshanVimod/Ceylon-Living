@@ -25,7 +25,7 @@ function ShopPhoto({
   const [id, setId] = useState(photo.id);
   const error = useFieldError(`${name}.id`);
   return (
-    <fieldset className="grid gap-5 rounded-md border border-line p-4 sm:grid-cols-2">
+    <fieldset className="grid gap-5 rounded-md border border-line p-4 lg:grid-cols-2">
       <legend className="px-1 font-semibold">{label}</legend>
       <div>
         <PhotoUpload

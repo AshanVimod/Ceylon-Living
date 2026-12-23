@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 
 export interface NavItem {
   href: string;
@@ -16,9 +17,19 @@ export function SectionNav({ items, label, exact = [] }: { items: NavItem[]; lab
   const isActive = (href: string) =>
     exact.includes(href) ? pathname === href : pathname === href || pathname.startsWith(href + "/");
 
+  // On a phone the tabs are wider than the screen: show the current one.
+  const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const tabs = listRef.current?.parentElement;
+    const current = tabs?.querySelector<HTMLElement>("[aria-current=page]");
+    if (!tabs || !current) return;
+    const from = current.getBoundingClientRect().left - tabs.getBoundingClientRect().left + tabs.scrollLeft;
+    tabs.scrollLeft = from - (tabs.clientWidth - current.offsetWidth) / 2;
+  }, [pathname]);
+
   return (
     <nav aria-label={label} className="relative -mx-4 overflow-x-auto px-4 md:mx-0 md:overflow-visible md:px-0">
-      <ul className="flex gap-1 border-b border-line md:flex-col md:border-b-0 md:border-l">
+      <ul ref={listRef} className="flex gap-1 border-b border-line md:flex-col md:border-b-0 md:border-l">
         {items.map((item) => {
           const active = isActive(item.href);
           return (

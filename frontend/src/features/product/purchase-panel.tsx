@@ -199,7 +199,7 @@ export function PurchasePanel({ product, canBuy }: { product: Product; canBuy: b
         </fieldset>
       ) : null}
 
-      <div className="flex items-stretch gap-3">
+      <div className="flex flex-wrap items-stretch gap-3">
         <div
           className="flex h-12 items-center rounded-full border border-line bg-paper-raised"
           role="group"
@@ -230,7 +230,7 @@ export function PurchasePanel({ product, canBuy }: { product: Product; canBuy: b
         <button
           type="submit"
           disabled={!inStock || !hydrated}
-          className="relative h-12 flex-1 overflow-hidden rounded-full bg-forest px-6 font-semibold text-paper transition-[background-color,transform] duration-200 hover:bg-forest-deep active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-ink-soft/50"
+          className="relative h-12 flex-1 overflow-hidden whitespace-nowrap rounded-full bg-forest px-6 font-semibold text-paper max-[389px]:order-last max-[389px]:basis-full transition-[background-color,transform] duration-200 hover:bg-forest-deep active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-ink-soft/50"
         >
           <span
             className={`flex items-center justify-center gap-2 transition-transform duration-300 ${added ? "-translate-y-12" : ""}`}

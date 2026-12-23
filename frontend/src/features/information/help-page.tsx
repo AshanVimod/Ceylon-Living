@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { DemoForm, Field, TextArea } from "@/components/forms/fields";
 import { Container } from "@/components/ui/section-heading";
 import { PAYMENT_WINDOW_HOURS, type Fees } from "@/lib/config";
 import { formatLkr } from "@/lib/format";
-import { getFees } from "@/services/settings";
+import { getFees, getWhatsAppNumber } from "@/services/settings";
+import { ContactForm } from "./contact-form";
 
 export const metadata: Metadata = {
   title: "Help",
@@ -76,6 +76,7 @@ const sectionsFor = (fees: Fees) => [
 
 export default async function HelpPage() {
   const sections = sectionsFor(await getFees());
+  const number = await getWhatsAppNumber();
   return (
     <Container className="pt-10">
       <h1 className="text-[2.5rem] sm:text-[3.2rem]">Help</h1>
@@ -125,19 +126,12 @@ export default async function HelpPage() {
           <h2 id="contact-h" className="text-[1.75rem]">
             Contact us
           </h2>
-          <p className="mt-2 mb-6 text-ink-soft">We reply within two working days.</p>
-          <DemoForm
-            submitLabel="Send message"
-            successTitle="Message sent"
-            successText="Thanks for writing. We'll reply to your email within two working days."
-          >
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field label="Your name" name="name" autoComplete="name" required />
-              <Field label="Email" name="email" type="email" autoComplete="email" required />
-            </div>
-            <Field label="Order number" name="order" helper="Optional. For example CM-2026-000123" />
-            <TextArea label="Message" name="message" required maxLength={2000} />
-          </DemoForm>
+          <p className="mt-2 mb-6 text-ink-soft">
+            {number
+              ? "Write to us on WhatsApp. We reply within two working days."
+              : "We can’t take messages right now. Please try again later."}
+          </p>
+          {number ? <ContactForm number={number} /> : null}
         </section>
       </div>
     </Container>

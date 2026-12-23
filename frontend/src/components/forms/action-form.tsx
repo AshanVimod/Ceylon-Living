@@ -127,7 +127,7 @@ export function ActionForm(props: ActionFormProps) {
               value={props.submitValue}
               disabled={pending || waiting}
               aria-disabled={pending || waiting}
-              className={`inline-flex h-12 items-center gap-2 rounded-full px-7 font-semibold transition-[background-color,transform] active:scale-[0.98] disabled:opacity-60 ${variants[props.submitVariant ?? "primary"]}`}
+              className={`inline-flex min-h-12 items-center gap-2 rounded-full px-7 py-2 font-semibold transition-[background-color,transform] active:scale-[0.98] disabled:opacity-60 ${variants[props.submitVariant ?? "primary"]}`}
             >
               {pending ? (
                 <span

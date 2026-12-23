@@ -11,6 +11,7 @@ import { clearBuyNow, removeLines, selectBuyNow, selectCart, useStore } from "@/
 import { useCatalogueLookup } from "@/services/use-catalogue-lookup";
 import { Field } from "@/components/forms/fields";
 import { ShieldIcon } from "@/components/ui/icons";
+import type { Address } from "@/lib/types";
 import { useHydrated } from "@/lib/use-hydrated";
 
 /** Details of a signed-in customer, to fill in the form. Empty for everyone else. */
@@ -23,7 +24,15 @@ export interface CheckoutCustomer {
  * Sends the items, the delivery address and a key made when the page opens. The server works out the prices; the
  * totals here are a preview. Then WhatsApp opens in a new tab and this one shows the order.
  */
-export function CheckoutView({ customer, buyNow }: { customer: CheckoutCustomer; buyNow: boolean }) {
+export function CheckoutView({
+  customer,
+  addresses,
+  buyNow,
+}: {
+  customer: CheckoutCustomer;
+  addresses: Address[];
+  buyNow: boolean;
+}) {
   const wholeCart = useStore(selectCart);
   const buyNowLine = useStore(selectBuyNow);
   const cart = buyNow ? (buyNowLine ? [buyNowLine] : []) : wholeCart;
@@ -31,6 +40,8 @@ export function CheckoutView({ customer, buyNow }: { customer: CheckoutCustomer;
   const lookup = useCatalogueLookup(cart.map((l) => l.productSlug));
   const { groups, subtotalCents, shippingCents, totalCents } = summarizeCart(cart, lookup.products, lookup.fees);
   const [invalid, setInvalid] = useState(false);
+  const [addressId, setAddressId] = useState(addresses[0]?.id ?? "");
+  const saved = addresses.find((a) => a.id === addressId);
   // One key per visit to this page: a double click or a retry after a lost answer returns the same order.
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [state, dispatch, pending] = useActionState(placeOrderAction, null);
@@ -129,66 +140,105 @@ export function CheckoutView({ customer, buyNow }: { customer: CheckoutCustomer;
         ) : null}
         <fieldset className="space-y-5">
           <legend className="mb-4 font-display text-2xl">Delivery address</legend>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field
-              label="Full name"
-              name="recipientName"
-              autoComplete="name"
-              required
-              defaultValue={customer.name}
-              error={error("recipientName")}
-            />
-            <Field
-              label="Mobile number"
-              name="phone"
-              type="tel"
-              autoComplete="tel"
-              inputMode="tel"
-              pattern="^(\+94|0)7\d{8}$"
-              required
-              defaultValue={customer.phone}
-              helper="For example 0771234567"
-              error={error("phone")}
-            />
-          </div>
-          <Field label="Address line 1" name="line1" autoComplete="address-line1" required error={error("line1")} />
-          <Field
-            label="Address line 2"
-            name="line2"
-            autoComplete="address-line2"
-            helper="Optional"
-            error={error("line2")}
-          />
-          <div className="grid gap-5 sm:grid-cols-3">
-            <Field label="City" name="city" autoComplete="address-level2" required error={error("city")} />
+          {addresses.length ? (
             <div>
-              <label htmlFor="district" className="mb-1.5 block text-[0.95rem] font-medium">
-                District <span className="text-lacquer">*</span>
+              <label htmlFor="saved-address" className="mb-1.5 block text-[0.95rem] font-medium">
+                Saved address
               </label>
               <select
-                id="district"
-                name="district"
-                required
-                defaultValue=""
-                autoComplete="address-level1"
-                className="h-12 w-full rounded-md border border-line bg-paper-raised px-3 focus:border-forest focus:outline-none aria-[invalid=true]:border-lacquer"
+                id="saved-address"
+                value={addressId}
+                onChange={(e) => setAddressId(e.target.value)}
+                className="h-12 w-full rounded-md border border-line bg-paper-raised px-3 focus:border-forest focus:outline-none"
               >
-                <option value="" disabled>
-                  Choose
-                </option>
-                {DISTRICTS.map((d) => (
-                  <option key={d}>{d}</option>
+                {addresses.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.label}: {a.line1}, {a.city}
+                  </option>
                 ))}
+                <option value="">Another address</option>
               </select>
             </div>
+          ) : null}
+          {/* The key fills the fields again when another saved address is chosen. */}
+          <div key={addressId} className="space-y-5">
+            <div className="grid gap-5 sm:grid-cols-2">
+              <Field
+                label="Full name"
+                name="recipientName"
+                autoComplete="name"
+                required
+                defaultValue={saved?.recipientName ?? customer.name}
+                error={error("recipientName")}
+              />
+              <Field
+                label="Mobile number"
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                inputMode="tel"
+                pattern="^(\+94|0)7\d{8}$"
+                required
+                defaultValue={saved?.phone ?? customer.phone}
+                helper="For example 0771234567"
+                error={error("phone")}
+              />
+            </div>
             <Field
-              label="Postal code"
-              name="postalCode"
-              autoComplete="postal-code"
-              inputMode="numeric"
-              helper="Optional"
-              error={error("postalCode")}
+              label="Address line 1"
+              name="line1"
+              autoComplete="address-line1"
+              defaultValue={saved?.line1}
+              required
+              error={error("line1")}
             />
+            <Field
+              label="Address line 2"
+              name="line2"
+              autoComplete="address-line2"
+              defaultValue={saved?.line2}
+              helper="Optional"
+              error={error("line2")}
+            />
+            <div className="grid gap-5 sm:grid-cols-3">
+              <Field
+                label="City"
+                name="city"
+                autoComplete="address-level2"
+                defaultValue={saved?.city}
+                required
+                error={error("city")}
+              />
+              <div>
+                <label htmlFor="district" className="mb-1.5 block text-[0.95rem] font-medium">
+                  District <span className="text-lacquer">*</span>
+                </label>
+                <select
+                  id="district"
+                  name="district"
+                  required
+                  defaultValue={saved?.district ?? ""}
+                  autoComplete="address-level1"
+                  className="h-12 w-full rounded-md border border-line bg-paper-raised px-3 focus:border-forest focus:outline-none aria-[invalid=true]:border-lacquer"
+                >
+                  <option value="" disabled>
+                    Choose
+                  </option>
+                  {DISTRICTS.map((d) => (
+                    <option key={d}>{d}</option>
+                  ))}
+                </select>
+              </div>
+              <Field
+                label="Postal code"
+                name="postalCode"
+                autoComplete="postal-code"
+                defaultValue={saved?.postalCode}
+                inputMode="numeric"
+                helper="Optional"
+                error={error("postalCode")}
+              />
+            </div>
           </div>
         </fieldset>
       </div>
@@ -206,7 +256,7 @@ export function CheckoutView({ customer, buyNow }: { customer: CheckoutCustomer;
                   <span className="truncate">
                     {l.quantity} × {l.product.title}
                   </span>
-                  <span className="tabular-nums">{formatLkr(l.lineTotalCents)}</span>
+                  <span className="shrink-0 tabular-nums">{formatLkr(l.lineTotalCents)}</span>
                 </p>
               ))}
               <p className="mt-1 flex justify-between text-ink-soft">

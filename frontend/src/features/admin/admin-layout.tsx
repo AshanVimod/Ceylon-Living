@@ -20,7 +20,7 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
       exact={["/admin"]}
       items={[
         { href: "/admin", label: "Dashboard" },
-        { href: "/admin/payments", label: "Payments", count: c.paymentsToCheck },
+        { href: "/admin/payments", label: "Payments", count: c.paymentsToCheck + c.refundsToSend },
         { href: "/admin/orders", label: "Orders" },
         { href: "/admin/applications", label: "Applications", count: c.pendingApplications },
         { href: "/admin/sellers", label: "Sellers" },
@@ -29,7 +29,7 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
         { href: "/admin/moderation", label: "Moderation", count: c.flaggedContent },
         { href: "/admin/reports", label: "Reports", count: c.openReports },
         { href: "/admin/users", label: "Users" },
-        { href: "/admin/payouts", label: "Payouts" },
+        { href: "/admin/payouts", label: "Payouts", count: c.shopsToPay },
         { href: "/admin/audit-log", label: "Audit log" },
         { href: "/admin/settings", label: "Settings" },
       ]}

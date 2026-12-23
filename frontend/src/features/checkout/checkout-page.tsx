@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { Container } from "@/components/ui/section-heading";
+import { addressesOf } from "@/services/accounts";
 import { currentUser } from "@/services/session";
 import { getWhatsAppNumber } from "@/services/settings";
 import { CheckoutView } from "./checkout-view";
@@ -18,7 +19,13 @@ async function CheckoutSlot({ searchParams }: { searchParams: PageProps<"/checko
       </p>
     );
   }
-  return <CheckoutView customer={{ name: user?.name, phone: user?.phone }} buyNow={buy === "now"} />;
+  return (
+    <CheckoutView
+      customer={{ name: user?.name, phone: user?.phone }}
+      addresses={user ? await addressesOf(user.id) : []}
+      buyNow={buy === "now"}
+    />
+  );
 }
 
 export default function CheckoutPage(props: PageProps<"/checkout">) {

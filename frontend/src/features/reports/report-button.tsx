@@ -21,10 +21,13 @@ export function ReportButton({
   targetType,
   targetId,
   label,
+  text,
 }: {
   targetType: ReportTargetType;
   targetId: string;
   label: string;
+  /** What the button says, where more than one stand together. */
+  text?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -35,7 +38,11 @@ export function ReportButton({
         onClick={() => ref.current?.showModal()}
         className="min-h-10 rounded-sm px-1 text-sm text-ink-soft underline underline-offset-4 hover:text-lacquer"
       >
-        Report<span className="sr-only"> {label}</span>
+        {text ?? (
+          <>
+            Report<span className="sr-only"> {label}</span>
+          </>
+        )}
       </button>
       <dialog
         ref={ref}

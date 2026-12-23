@@ -102,7 +102,7 @@ Folders are inside `frontend/src/`, unless they start with `backend/`.
 | Emails                                    | `backend/src/email/templates.ts`                             | `backend/src/email`                                    |
 | Database tables                           | `backend/prisma/schema.prisma`                               |                                                        |
 | Secrets and other settings                | `.env.example`                                               | `backend/src/config.ts`                                |
-| About, help and "sell with us" text       | `features/information`                                       |                                                        |
+| About, help, contact form (WhatsApp)      | `features/information`, `lib/whatsapp.ts`                    |                                                        |
 | Header, footer, menus                     | `components/layout`                                          |                                                        |
 | Buttons, fields, dialogs, tables          | `components/forms`, `components/ui`                          |                                                        |
 | Colours, fonts                            | `app/globals.css`                                            |                                                        |
