@@ -1,4 +1,4 @@
-// The people of the sample data, for development and tests. The website's sample shops and orders use these ids.
+// The people of the sample data, for development and tests. The sample shops and orders use these ids.
 // They have no password: choose one on the sign-in page. The email addresses don't exist.
 
 const DAY = 86_400_000;
@@ -28,6 +28,15 @@ const REVIEWERS = [
   "Nadeesha F.",
   "Kavindu J.",
 ];
+
+/** The people the site can be viewed as during development (sign-in page). */
+export const DEMO_ACCOUNTS = [
+  { id: "user_customer", label: "Customer", note: "Has orders, one ready to review" },
+  { id: "user_applicant", label: "Applicant", note: "Shop application pending" },
+  { id: "user_seller", label: "Seller", note: "Ambalangoda Mask House, active" },
+  { id: "user_seller_suspended", label: "Seller (suspended)", note: "Pol Katu Lanka, suspended" },
+  { id: "user_admin", label: "Admin", note: "Reviews applications and content" },
+] as const;
 
 export function samplePeople(now: Date) {
   const person = (

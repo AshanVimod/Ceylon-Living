@@ -14,7 +14,7 @@ npm run setup
 npm run dev
 ```
 
-`npm run setup` starts the local database and adds the sample people. It is needed once, and again after the tables
+`npm run setup` starts the local database and adds the sample people, shops and orders. It is needed once, and again after the tables
 change or Docker was closed.
 
 Then open http://localhost:3000. On the sign-in page, choose a demo account, or create your own: the emails the site

@@ -1,4 +1,4 @@
-import { database, newId } from "../database/client";
+import { database, newId, type Tx } from "../database/client";
 import type { Address as AddressRow, User as UserRow } from "../database/generated/client";
 import { UserError } from "../errors";
 
@@ -65,8 +65,8 @@ export async function listPeople(): Promise<Person[]> {
   return rows.map(toPerson);
 }
 
-export async function listAdminIds(): Promise<string[]> {
-  const rows = await database().user.findMany({ where: { role: "ADMIN", deletedAt: null }, select: { id: true } });
+export async function listAdminIds(db: Tx = database()): Promise<string[]> {
+  const rows = await db.user.findMany({ where: { role: "ADMIN", deletedAt: null }, select: { id: true } });
   return rows.map((row) => row.id);
 }
 
@@ -78,20 +78,19 @@ export async function updateProfile(id: string, { name, phone }: { name: string;
  * Changes someone's role, and signs them out: they sign in again with the new one. False when their role isn't `from`
  * (any more), so two admins deciding at once can't both succeed.
  */
-export async function changeRole(id: string, from: Person["role"], to: Person["role"]): Promise<boolean> {
-  return database().$transaction(async (tx) => {
-    const { count } = await tx.user.updateMany({ where: { id, role: from, deletedAt: null }, data: { role: to } });
-    if (count) await tx.session.deleteMany({ where: { userId: id } });
-    return count > 0;
-  });
+export async function changeRole(id: string, from: Person["role"], to: Person["role"], tx: Tx): Promise<boolean> {
+  const { count } = await tx.user.updateMany({ where: { id, role: from, deletedAt: null }, data: { role: to } });
+  if (count) await tx.session.deleteMany({ where: { userId: id } });
+  return count > 0;
 }
 
 /** Limits, or gives back, someone's right to post reviews and questions. */
 export async function restrictPosting(
   id: string,
   restriction: { postingRestriction: Person["postingRestriction"]; mutedUntil?: string; restrictionReason?: string },
+  db: Tx = database(),
 ): Promise<void> {
-  await database().user.update({
+  await db.user.update({
     where: { id },
     data: {
       postingRestriction: restriction.postingRestriction,
@@ -119,26 +118,24 @@ export async function deleteAddress(userId: string, id: string): Promise<void> {
 }
 
 /** Removes the person's details and every way to sign in. The empty row stays, because orders point to it. */
-export async function anonymisePerson(id: string): Promise<void> {
-  await database().$transaction([
-    database().session.deleteMany({ where: { userId: id } }),
-    database().account.deleteMany({ where: { userId: id } }),
-    database().twoFactor.deleteMany({ where: { userId: id } }),
-    database().passkey.deleteMany({ where: { userId: id } }),
-    database().address.deleteMany({ where: { userId: id } }),
-    database().user.update({
-      where: { id },
-      data: {
-        name: FORMER,
-        email: `deleted-${id}@invalid`,
-        phone: null,
-        image: null,
-        mutedUntil: null,
-        postingRestriction: "NONE",
-        restrictionReason: null,
-        twoFactorEnabled: false,
-        deletedAt: new Date(),
-      },
-    }),
-  ]);
+export async function anonymisePerson(id: string, tx: Tx): Promise<void> {
+  await tx.session.deleteMany({ where: { userId: id } });
+  await tx.account.deleteMany({ where: { userId: id } });
+  await tx.twoFactor.deleteMany({ where: { userId: id } });
+  await tx.passkey.deleteMany({ where: { userId: id } });
+  await tx.address.deleteMany({ where: { userId: id } });
+  await tx.user.update({
+    where: { id },
+    data: {
+      name: FORMER,
+      email: `deleted-${id}@invalid`,
+      phone: null,
+      image: null,
+      mutedUntil: null,
+      postingRestriction: "NONE",
+      restrictionReason: null,
+      twoFactorEnabled: false,
+      deletedAt: new Date(),
+    },
+  });
 }

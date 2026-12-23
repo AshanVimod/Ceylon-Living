@@ -15,17 +15,12 @@ export type SellerOrderStatus =
   "PENDING_PAYMENT" | "NEW" | "ACCEPTED" | "IN_PROGRESS" | "DISPATCHED" | "COMPLETED" | "CANCELLED" | "REFUNDED";
 /** PENDING until paid; EXPIRED when not paid in time. */
 export type PaymentStatus = "PENDING" | "PAID" | "EXPIRED" | "REFUNDED" | "PARTIALLY_REFUNDED";
-/** The status of one payment. */
-export type ProviderPaymentStatus = "SUCCESS" | "PENDING" | "CANCELLED" | "FAILED" | "CHARGEDBACK";
-export type RefundStatus = "PENDING" | "SUCCEEDED" | "FAILED";
-export type RefundMethod = "PAYHERE" | "MANUAL";
 export type ReportStatus = "OPEN" | "RESOLVED" | "DISMISSED";
 export type PostingRestriction = "NONE" | "MUTED" | "BANNED";
 export type ReportTargetType = "PRODUCT" | "SHOP" | "REVIEW" | "QUESTION" | "ANSWER";
-export type PayoutStatus = "PENDING" | "SCHEDULED" | "PAID" | "FAILED";
+export type PayoutStatus = "SCHEDULED" | "PAID";
 export type CustomRequestStatus = "OPEN" | "QUOTED" | "ACCEPTED" | "DECLINED" | "EXPIRED";
 export type UploadPurpose = "PRODUCT_IMAGE" | "SHOP_LOGO" | "SHOP_BANNER" | "APPLICATION_PHOTO";
-export type UploadStatus = "PENDING" | "READY" | "REJECTED";
 
 export interface Photo {
   /** Photo id: an upload id (upl_…) or an Unsplash id (lib/photos.ts). */
@@ -116,14 +111,11 @@ export interface Shop {
   returnPolicy: string;
   status: ShopStatus;
   statusReason?: string;
-  /** A chargeback holds the shop's payouts until an admin releases them. */
-  payoutHoldReason?: string;
-  payoutHeldAt?: string;
   createdAt: string;
   updatedAt: string;
 }
 
-/** A shop's bank details as they may be shown. The account number is deliberately not part of this. */
+/** A shop's bank details. Only the last four digits of the account number are kept. */
 export interface PayoutAccount {
   shopId: string;
   bankName: string;
@@ -134,11 +126,6 @@ export interface PayoutAccount {
   verifiedAt?: string;
   createdAt: string;
   updatedAt: string;
-}
-
-/** The stored row, with the encrypted account number. Only the reveal and the re-encrypt script load this. */
-export interface StoredPayoutAccount extends PayoutAccount {
-  accountNumberEnc: string;
 }
 
 export interface ProductVariant {
@@ -322,10 +309,6 @@ export interface AuditLogEntry {
   before?: unknown;
   after?: unknown;
   createdAt: string;
-  /** The request that made the change. Not set in the demo. */
-  requestId?: string;
-  /** The caller's IP as a keyed hash, never the IP. Not set in the demo. */
-  ipHash?: string;
 }
 
 export interface Notification {
@@ -355,44 +338,6 @@ export interface Payout {
   createdAt: string;
 }
 
-/** One payment for an order. Never holds card details. */
-export interface Payment {
-  id: string;
-  orderId: string;
-  provider: "PAYHERE";
-  providerPaymentId: string;
-  amountCents: number;
-  currency: string;
-  status: ProviderPaymentStatus;
-  statusCode: number;
-  method?: string;
-  /** Why this money can't go to its order; an admin refunds it. */
-  needsRefundReason?: string;
-  refundedCents: number;
-  verifiedAt: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-/** Money given back by an admin, for one seller order or a whole unusable payment. */
-export interface Refund {
-  id: string;
-  paymentId: string;
-  sellerOrderId?: string;
-  amountCents: number;
-  /** What the seller gives back from a later payout: their net share if they were already paid for it, else 0. */
-  clawbackCents: number;
-  reason: string;
-  method: RefundMethod;
-  status: RefundStatus;
-  providerRef?: string;
-  failure?: string;
-  createdById: string;
-  createdAt: string;
-  settledAt?: string;
-  deductedPayoutId?: string;
-}
-
 /** A customer asks a maker for something made to measure; the maker quotes or declines. */
 export interface CustomRequest {
   id: string;
@@ -406,42 +351,4 @@ export interface CustomRequest {
   declineReason?: string;
   createdAt: string;
   updatedAt: string;
-}
-
-/** One "helpful" vote per person per review or question. */
-export interface HelpfulVote {
-  userId: string;
-  targetType: "REVIEW" | "QUESTION";
-  targetId: string;
-  createdAt: string;
-}
-
-/** One posting attempt, kept so rate limits survive restarts. */
-export interface RateEvent {
-  userId: string;
-  kind: string;
-  at: string;
-}
-
-/** A photo someone uploaded. Its id is the photo id that products and shops store. */
-export interface Upload {
-  id: string;
-  ownerId: string;
-  storageKey: string;
-  purpose: UploadPurpose;
-  contentType: string;
-  sizeBytes: number;
-  status: UploadStatus;
-  rejectReason?: string;
-  width?: number;
-  height?: number;
-  createdAt: string;
-  confirmedAt?: string;
-  processedAt?: string;
-}
-
-/** What admins can change about the whole site. */
-export interface ShopSettings {
-  /** Where orders are sent, digits only with the country code (94771234567). Empty turns ordering off. */
-  whatsappNumber: string;
 }

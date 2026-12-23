@@ -1,5 +1,4 @@
-import { isNew } from "@/lib/catalogue";
-import type { Product } from "@/lib/types";
+import type { CatalogueProduct } from "@/lib/catalogue";
 
 type BadgeKind = "heritage" | "made-to-order" | "personalized" | "eco" | "new";
 
@@ -20,10 +19,10 @@ const styles: Record<BadgeKind, string> = {
   new: "bg-ink text-paper",
 };
 
-export function productBadges(p: Product): BadgeKind[] {
+export function productBadges(p: CatalogueProduct): BadgeKind[] {
   const list: BadgeKind[] = [];
   if (p.isHeritage) list.push("heritage");
-  if (isNew(p)) list.push("new");
+  if (p.isNew) list.push("new");
   if (p.isCustomizable) list.push("personalized");
   else if (p.type === "MADE_TO_ORDER") list.push("made-to-order");
   if (p.isEcoFriendly && !p.isHeritage) list.push("eco");
@@ -38,7 +37,7 @@ export function Badge({ kind }: { kind: BadgeKind }) {
   );
 }
 
-export function BadgeList({ product, max = 2 }: { product: Product; max?: number }) {
+export function BadgeList({ product, max = 2 }: { product: CatalogueProduct; max?: number }) {
   const badges = productBadges(product).slice(0, max);
   if (!badges.length) return null;
   return (

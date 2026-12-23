@@ -1,5 +1,5 @@
 import type { LookupProduct } from "./catalogue";
-import { FREE_SHIPPING_THRESHOLD_CENTS, SHIPPING_FEE_PER_SHOP_CENTS } from "./config";
+import { shippingForSubtotal } from "./config";
 import type { CartLine } from "@/services/cart";
 import type { ProductVariant } from "./types";
 
@@ -14,11 +14,6 @@ export interface ShopGroup {
   lines: PricedLine[];
   subtotalCents: number;
   shippingCents: number;
-}
-
-/** One flat delivery fee per shop, free from the threshold up. Used by the cart and by checkout. */
-export function shippingForSubtotal(subtotalCents: number): number {
-  return subtotalCents >= FREE_SHIPPING_THRESHOLD_CENTS ? 0 : SHIPPING_FEE_PER_SHOP_CENTS;
 }
 
 /**

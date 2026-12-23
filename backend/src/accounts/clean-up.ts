@@ -8,7 +8,7 @@ export async function removeExpired(now = new Date()): Promise<void> {
   const before = (ms: number) => new Date(now.getTime() - ms);
   await db.session.deleteMany({ where: { expiresAt: { lt: now } } });
   await db.verification.deleteMany({ where: { expiresAt: { lt: now } } });
-  await db.rateLimit.deleteMany({ where: { lastRequest: { lt: BigInt(before(DAY / 24).getTime()) } } });
+  await db.rateLimit.deleteMany({ where: { lastRequest: { lt: BigInt(before(DAY).getTime()) } } });
   await db.emailDelivery.deleteMany({
     where: { status: { not: "QUEUED" }, createdAt: { lt: before(180 * DAY) } },
   });

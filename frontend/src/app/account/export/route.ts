@@ -6,7 +6,7 @@ export async function GET() {
   const user = await currentUser();
   if (!user) return new Response("Sign in to download your data.", { status: 401 });
   const date = new Date().toISOString().slice(0, 10);
-  return new Response(JSON.stringify(await exportMyData(user), null, 2), {
+  return new Response(JSON.stringify(await exportMyData(user.id), null, 2), {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Content-Disposition": `attachment; filename="ceyliving-my-data-${date}.json"`,

@@ -9,12 +9,13 @@ flowchart LR
   Admin --> Website
   subgraph frontend
     Website[Pages and features] --> Services[services]
-    Services --> Mocks[(Sample shops and orders, for now)]
   end
   Services --> Accounts
+  Services --> Marketplace
   subgraph backend
     Accounts[Accounts] --> Database[(PostgreSQL)]
-    Database --> Worker[Worker]
+    Marketplace[Shops, items, orders] --> Database
+    Database <--> Worker[Worker]
   end
   Worker --> Emails
   Customer -. order message and payment slip .-> WhatsApp
@@ -40,18 +41,19 @@ Ceylon-Living/
 │   │   ├── app/          page addresses only, very small files
 │   │   ├── features/     one folder per task
 │   │   ├── components/   parts every page shares: header, footer, icons
-│   │   ├── services/     the only place that gets or sends data
-│   │   ├── mocks/        sample shops, products and people
+│   │   ├── services/     the only place that talks to the backend
 │   │   └── lib/          small helpers: prices, dates, shared types
 │   └── package.json
 ├── backend/
-│   ├── prisma/           tables, their changes over time, sample people
+│   ├── prisma/           tables, their changes over time, sample data
 │   ├── src/
 │   │   ├── accounts/     sign-up, sign-in, two steps, sessions, people
+│   │   ├── marketplace/  shops, items, orders, payments, reviews, photos
 │   │   ├── security/     limits on attempts, "are you a person" check
 │   │   ├── email/        the emails and the list of emails to send
+│   │   ├── rules.ts      commission, delivery fee, time limits
 │   │   ├── config.ts     every setting
-│   │   └── worker.ts     sends the emails, clears out old data
+│   │   └── worker.ts     sends the emails, cancels unpaid orders, clears out old data
 │   └── docker-compose.yml  the database for this computer
 └── docs/
 ```
@@ -66,12 +68,11 @@ flowchart TD
   features --> components
   features --> services
   components --> services
-  services --> mocks
   services --> backend
   features --> lib
   components --> lib
   services --> lib
-  mocks --> lib
+  lib -. rules.ts only .-> backend
 ```
 
 Arrows point from the code that uses something to the code it uses. A missing arrow means "not allowed".
@@ -104,12 +105,24 @@ Folders are inside `frontend/src/`, unless they start with `backend/`.
 | Header, footer, menus                     | `components/layout`                                          |                                                        |
 | Buttons, fields, dialogs, tables          | `components/forms`, `components/ui`                          |                                                        |
 | Colours, fonts                            | `app/globals.css`                                            |                                                        |
-| Commission, delivery fee, time limits     | `lib/config.ts`                                              |                                                        |
+| Commission, delivery fee, time limits     | `backend/src/rules.ts`                                       |                                                        |
 | Categories, districts                     | `lib/categories.ts`, `lib/districts.ts`                      |                                                        |
 | What a form accepts                       | `lib/validation`                                             |                                                        |
-| Sample shops and items                    | `mocks`                                                      |                                                        |
+| Sample people, shops and items            | `backend/prisma/sample`                                      |                                                        |
 
-In `services/`, `orders.ts` reads and `order-actions.ts` changes. The other pairs work the same way.
+In `services/`, `orders.ts` reads and `order-actions.ts` changes. The other pairs work the same way. They check the form
+and who sent it, then call the file of the same task in `backend/src/marketplace`, which holds the rules:
+
+| Task                             | In `backend/src/marketplace`                            |
+| -------------------------------- | ------------------------------------------------------- |
+| What visitors see                | `catalogue.ts`                                          |
+| Applying, shops, items, photos   | `applications.ts`, `shops.ts`, `items.ts`, `photos.ts`  |
+| Buying, payments, sending        | `checkout.ts`, `payments.ts`, `orders.ts`, `payouts.ts` |
+| Reviews, questions, reports      | `community.ts`, `moderation.ts`                         |
+| Custom requests                  | `requests.ts`                                           |
+| What happens without anyone      | `automatic.ts`                                          |
+| Notifications, record of changes | `messages.ts`                                           |
+| Download or delete an account    | `my-data.ts`                                            |
 
 ## Adding a page
 
@@ -122,7 +135,7 @@ In `services/`, `orders.ts` reads and `order-actions.ts` changes. The other pair
 
 1. **One task, one folder.** To change the cart, open `features/cart`.
 2. **Pages stay small.** A file in `app/` only names the address and shows a feature.
-3. **Only `services/` touches data.** Nothing else may use `mocks/` or `backend/`.
+3. **Only `services/` touches data.** Nothing else may use `backend/`, except `lib/config.ts` for the shared rules.
 4. **Shared code never uses a feature.** `components/`, `services/` and `lib/` stay independent.
 5. **Settings are not hard-coded.** The admin's WhatsApp number, for example, is read through a service.
 
@@ -132,20 +145,27 @@ ESLint blocks code that breaks rule 3 or 4. Rules 1, 2 and 5 are checked in revi
 
 1. `app/p/[productSlug]/page.tsx` receives the address and shows the product feature.
 2. `features/product/` draws the page and asks `services/catalogue.ts` for the product.
-3. `services/catalogue.ts` reads the sample data today, and the database later.
-
-Only step 3 changes then.
+3. `services/catalogue.ts` asks `backend/src/marketplace/catalogue.ts`, and keeps the answer for about a minute.
+4. The backend reads active items of active shops from the database.
 
 ## Example: ordering on WhatsApp
 
 1. The customer presses "Buy now", or checks out the cart, and gives a delivery address. No account is needed.
-2. `services/orders.ts` works out the price, checks the stock and saves the order as "waiting for payment".
+2. `backend/src/marketplace/checkout.ts` works out the price, takes the items out of stock and saves the order as
+   "waiting for payment".
 3. WhatsApp opens with the order number, items and total (`lib/whatsapp.ts`). The address is never in the message.
 4. The customer sends the message, pays by bank transfer and sends the payment slip.
 5. An admin checks the bank account, then presses "Payment received" on the Payments page (`features/admin`).
 6. The maker sees the order for the first time, accepts it and sends it.
 
 An admin sets the WhatsApp number on the Settings page. Without a number, the site takes no orders.
+
+The worker does the rest every few minutes (`automatic.ts`):
+
+- The customer has 24 hours to pay, and staff another 24 hours to check. Then an unpaid order is cancelled and its items
+  are for sale again.
+- A paid order that the maker doesn't accept within 3 days is cancelled, and appears under "Refunds to send".
+- An order counts as delivered 7 days after it was sent, unless the customer confirms it earlier.
 
 ## Who may do what
 
@@ -157,13 +177,11 @@ An admin sets the WhatsApp number on the Settings page. Without a number, the si
 | Admin    | Decide on applications, items and reports; suspend shops and people; confirm payments; record payouts. |
 
 A person becomes a seller only when an admin approves the application. The new shop goes live after its profile, first
-item and payout account are filled in, and its first items wait for an admin too. `services/marketplace.test.ts` checks
-this from application to delivery.
+item and payout account are filled in, and its first items wait for an admin too. The tests in
+`backend/src/marketplace` check this from application to delivery, and `services/permissions.test.ts` checks who may do
+what.
 
 ## Accounts
-
-Accounts are real and stay in the database. Shops, items, orders and photos are still sample data in memory: they start
-again when the site restarts, and move to the database next.
 
 1. A form in `features/sign-in` calls an action in `services/session-actions.ts`.
 2. The action checks what was typed and calls one function of `backend/src/accounts/index.ts`.
@@ -180,6 +198,11 @@ The first admin of a new site signs up and confirms their email. Then run
 2. Run `npx prisma migrate dev --name what_changed` in `backend/`. It writes the new step in `prisma/migrations`.
 3. Never change a migration that is already on GitHub. Add another one.
 
+## Building for a real site
+
+`npm run build` reads the shops and items to prepare their pages, so it needs `DATABASE_URL` and a reachable database with
+the newest tables. Run `npx prisma migrate deploy` in `backend/` first.
+
 ## Security
 
 - **Passwords:** at least 10 characters, and not one from a known data breach. Only a hash is stored.
@@ -190,6 +213,9 @@ The first admin of a new site signs up and confirms their email. Then run
 - **No hints:** no answer shows a stranger whether an email has an account.
 - **Closed by default:** browsers can call only the addresses listed in `backend/src/accounts/http.ts`.
 - **Database:** the website's user can change rows, but not tables. Network addresses are stored only as codes.
+- **Orders:** several people buying the last item at once can't sell it twice, and a bank reference is accepted once.
+- **Photos:** every photo is written again as a clean JPEG, without hidden details such as the place.
+- **Record:** every admin decision is kept, and the website can't change or delete that record.
 - **Settings:** a published site doesn't start with a missing or local-only value (`backend/src/config.ts`).
 - **Demo accounts:** work only in development, on this computer.
 

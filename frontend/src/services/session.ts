@@ -1,11 +1,11 @@
 import "server-only";
 import { demoSignInAllowed, signedInPerson, type Browser, type SignedInPerson } from "@ceyliving/backend/accounts";
+import { DEMO_ACCOUNTS } from "@ceyliving/backend/sample-people";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
 import type { Role } from "@/lib/types";
-import { DEMO_ACCOUNTS } from "@/mocks/demo-accounts";
 
 // Who is signed in. The rules for passwords and sessions are in backend/src/accounts.
 

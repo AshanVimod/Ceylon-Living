@@ -48,5 +48,3 @@ export function parseInput<T extends z.ZodType>(schema: T, input: unknown): z.in
 }
 
 export const formToObject = (form: FormData) => Object.fromEntries(form.entries());
-
-export const newId = (prefix: string) => `${prefix}_${crypto.randomUUID()}`;

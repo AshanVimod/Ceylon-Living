@@ -28,7 +28,7 @@ export function SellerOrderActions({ sellerOrderId, status }: { sellerOrderId: s
             action={transitionOrderAction}
             label="Cancel order"
             title="Cancel this order?"
-            description="The customer is refunded and told your reason. Stock is released."
+            description="The customer is refunded and told your reason. Check the item’s stock afterwards."
             fields={{ sellerOrderId, to: "CANCELLED" }}
             reason={{ label: "Reason (shown to the customer)" }}
             confirmLabel="Cancel order"

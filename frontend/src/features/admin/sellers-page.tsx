@@ -14,9 +14,7 @@ async function Sellers({ searchParams }: { searchParams: PageProps<"/admin/selle
   await requireRole(["ADMIN"], "/admin/sellers");
   const { status } = await searchParams;
   const current = FILTERS.find((f) => f === status) ?? "ALL";
-  const rows = (await shopOverview(["DRAFT", "PENDING_REVIEW", "ACTIVE", "REJECTED", "ARCHIVED"])).filter(
-    ({ s }) => current === "ALL" || s.status === current,
-  );
+  const rows = (await shopOverview()).filter(({ s }) => current === "ALL" || s.status === current);
   return (
     <>
       <FilterLinks

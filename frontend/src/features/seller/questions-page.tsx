@@ -3,22 +3,20 @@ import { Suspense } from "react";
 import { EmptyState, PageTitle } from "@/components/layout/area-shell";
 import { AnswerForm } from "@/features/questions/question-forms";
 import { formatDate } from "@/lib/format";
-import { listAnswers, questionsOfShop } from "@/services/moderation";
+import { answersOfQuestions, questionsOfShop } from "@/services/moderation";
 import { productsOfShop, sellerContext } from "@/services/shops";
 
 export const metadata = { title: "Questions" };
 
 async function Questions() {
   const { shop } = await sellerContext("/seller/questions");
-  const [allAnswers, products] = await Promise.all([listAnswers(), productsOfShop(shop)]);
-  const questions = (await questionsOfShop(shop.id))
-    .filter((q) => q.status === "VISIBLE")
-    .map((q) => ({
-      q,
-      answers: allAnswers
-        .filter((a) => a.questionId === q.id && a.status === "VISIBLE")
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
-    }))
+  const visible = (await questionsOfShop(shop.id)).filter((q) => q.status === "VISIBLE");
+  const [allAnswers, products] = await Promise.all([
+    answersOfQuestions(visible.map((q) => q.id)),
+    productsOfShop(shop),
+  ]);
+  const questions = visible
+    .map((q) => ({ q, answers: allAnswers.filter((a) => a.questionId === q.id && a.status === "VISIBLE") }))
     .sort((a, b) => Number(a.answers.length > 0) - Number(b.answers.length > 0));
   if (!questions.length)
     return (

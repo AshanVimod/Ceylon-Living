@@ -14,11 +14,9 @@ import {
   type TestBrowser,
 } from "../../test/helpers";
 import { LOCAL } from "../config";
-import { database } from "../database/client";
+import { database, transaction } from "../database/client";
 import {
-  anonymisePerson,
   changePassword,
-  changeRole,
   handleAuthRequest,
   register,
   requestPasswordReset,
@@ -29,6 +27,7 @@ import {
   signOutEverywhere,
 } from "./index";
 import { SESSION } from "./engine";
+import { anonymisePerson, changeRole } from "./people";
 
 useTestDatabase();
 
@@ -247,10 +246,12 @@ describe("sessions", () => {
     await signOutEverywhere(here);
     for (const b of [here, there]) expect(await signedInPerson(b)).toBeNull();
 
+    const role = (from: "CUSTOMER", to: "SELLER" | "ADMIN") =>
+      transaction((tx) => changeRole("user_customer", from, to, tx));
     await openSession(here, "user_customer");
-    expect(await changeRole("user_customer", "CUSTOMER", "SELLER")).toBe(true);
+    expect(await role("CUSTOMER", "SELLER")).toBe(true);
     expect(await signedInPerson(here)).toBeNull();
-    expect(await changeRole("user_customer", "CUSTOMER", "ADMIN")).toBe(false);
+    expect(await role("CUSTOMER", "ADMIN")).toBe(false);
   });
 
   it("can't be forged", async () => {
@@ -264,7 +265,7 @@ describe("sessions", () => {
   it("can never be opened again for a deleted account", async () => {
     const browser = await newMember("leaving@example.lk");
     const { id } = (await signedInPerson(browser))!;
-    await anonymisePerson(id);
+    await transaction((tx) => anonymisePerson(id, tx));
     expect(await signedInPerson(browser)).toBeNull();
     expect(JSON.stringify(await database().user.findUnique({ where: { id } }))).not.toContain("leaving");
     await expect(logIn(browser, "leaving@example.lk")).rejects.toThrow(WRONG);

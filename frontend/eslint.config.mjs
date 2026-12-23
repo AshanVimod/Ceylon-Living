@@ -3,10 +3,6 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
 // The structure rules of docs/architecture.md, checked by `npm run lint`.
-const noMocks = {
-  group: ["@/mocks/*", "**/mocks/*"],
-  message: "Only src/services may read the sample data. Add a function there and call it instead.",
-};
 const noBackend = {
   group: ["@ceyliving/backend", "@ceyliving/backend/*"],
   message: "Only src/services may use the backend. Add a function there and call it instead.",
@@ -20,13 +16,15 @@ const restrict = (...patterns) => ({ "no-restricted-imports": ["error", { patter
 export default defineConfig([
   ...nextVitals,
   ...nextTs,
-  { files: ["src/app/**", "src/features/**"], ignores: ["**/*.test.*"], rules: restrict(noMocks, noBackend) },
+  { files: ["src/app/**", "src/features/**"], ignores: ["**/*.test.*"], rules: restrict(noBackend) },
   {
     files: ["src/components/**", "src/lib/**"],
     ignores: ["**/*.test.*"],
-    rules: restrict(noMocks, noBackend, noFeatures),
+    rules: restrict(noBackend, noFeatures),
   },
-  { files: ["src/services/**", "src/mocks/**"], ignores: ["**/*.test.*"], rules: restrict(noFeatures) },
+  // The only exception: the shared business rules.
+  { files: ["src/lib/config.ts"], rules: restrict(noFeatures) },
+  { files: ["src/services/**"], ignores: ["**/*.test.*"], rules: restrict(noFeatures) },
   // A <form> with neither `action` nor `method` puts everything typed in the address bar before JavaScript loads.
   {
     files: ["src/**/*.tsx"],

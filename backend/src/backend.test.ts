@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { useTestDatabase } from "../test/helpers";
-import { addAddress, addressesOf, deleteAddress, listPeople, restrictPosting } from "./accounts";
+import { addAddress, addressesOf, deleteAddress, listPeople } from "./accounts";
 import { removeExpired } from "./accounts/clean-up";
+import { restrictPosting } from "./accounts/people";
 import { LOCAL, readConfig } from "./config";
 import { database } from "./database/client";
 import { queueEmail, sendNextEmail } from "./email/outbox";

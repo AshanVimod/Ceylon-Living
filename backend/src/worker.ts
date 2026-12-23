@@ -4,11 +4,14 @@ import { removeExpired } from "./accounts/clean-up";
 import { database } from "./database/client";
 import { sendNextEmail } from "./email/outbox";
 import { loadEnvFile } from "./env-file";
+import { runAutomaticTasks } from "./marketplace/automatic";
 
-// Work that shouldn't make visitors wait: sending emails, and clearing out expired sign-in data every hour.
+// Work that shouldn't make visitors wait: sending emails, what the marketplace does by itself (cancelling unpaid
+// orders, completing old ones), and clearing out expired sign-in data.
 // Runs next to the website (`npm run dev` starts both). Several can run at once.
 
 const EMAIL_CHECK_MS = 2_000;
+const AUTOMATIC_MS = 5 * 60_000;
 const CLEAN_UP_MS = 60 * 60_000;
 
 loadEnvFile();
@@ -32,6 +35,10 @@ console.log("The worker is running.");
 await Promise.all([
   repeat(EMAIL_CHECK_MS, async () => {
     while (!stop.signal.aborted && (await sendNextEmail())) continue;
+  }),
+  repeat(AUTOMATIC_MS, async () => {
+    const done = Object.entries(await runAutomaticTasks()).filter(([, count]) => count);
+    if (done.length) console.log("Done by the site:", done.map(([what, count]) => `${what} ${count}`).join(", "));
   }),
   repeat(CLEAN_UP_MS, () => removeExpired()),
 ]);

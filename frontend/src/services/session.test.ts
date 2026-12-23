@@ -1,10 +1,7 @@
 // @vitest-environment node
 import type { SignedInPerson } from "@ceyliving/backend/accounts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { mockPhotos } from "@/mocks/db";
-import { people } from "../../test/fake-accounts";
 import { requireActor, requireAdmin, requireSignedIn } from "./action-helpers";
-import { photoResponse } from "./photos";
 import { browser, requireRole, safeNextPath } from "./session";
 
 // What the website does with the person the backend says is signed in. The backend tests signing in itself.
@@ -12,10 +9,7 @@ import { browser, requireRole, safeNextPath } from "./session";
 let viewer: SignedInPerson | null = null;
 const request = new Headers({ cookie: "theme=light; ceyliving.session_token=old" });
 const jar = new Map<string, string>();
-vi.mock("@ceyliving/backend/accounts", async () => ({
-  ...(await import("../../test/fake-accounts")),
-  signedInPerson: async () => viewer,
-}));
+vi.mock("@ceyliving/backend/accounts", () => ({ signedInPerson: async () => viewer }));
 vi.mock("next/headers", () => ({
   headers: async () => request,
   cookies: async () => ({ set: (name: string, value: string) => jar.set(name, value) }),
@@ -27,7 +21,17 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-const as = (id: string, needsTwoStep?: boolean) => (viewer = { ...people.get(id)!, needsTwoStep });
+const as = (id: "user_seller" | "user_admin", needsTwoStep?: boolean) =>
+  (viewer = {
+    id,
+    name: "Someone",
+    email: "someone@example.lk",
+    role: id === "user_admin" ? "ADMIN" : "SELLER",
+    emailVerified: true,
+    postingRestriction: "NONE",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    needsTwoStep,
+  });
 beforeEach(() => (viewer = null));
 
 describe("seller and admin pages", () => {
@@ -51,13 +55,6 @@ describe("a seller or admin who skipped the second step", () => {
     await expect(requireAdmin()).rejects.toThrow("Set up two-step sign-in first");
     await expect(requireActor()).rejects.toThrow("Set up two-step sign-in first");
     await expect(requireSignedIn()).resolves.toMatchObject({ id: "user_admin" });
-  });
-
-  it("can't open an applicant's private photos", () => {
-    mockPhotos().set("upl_1", { ownerId: "user_customer", purpose: "APPLICATION_PHOTO", bytes: new Uint8Array([1]) });
-    expect(photoResponse("upl_1", as("user_admin", true)).status).toBe(404);
-    expect(photoResponse("upl_1", as("user_admin")).status).toBe(200);
-    expect(photoResponse("upl_1", as("user_applicant")).status).toBe(404);
   });
 });
 

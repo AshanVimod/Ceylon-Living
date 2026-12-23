@@ -1,7 +1,9 @@
 import "server-only";
+import * as marketplace from "@ceyliving/backend/marketplace";
 import { cacheLife, cacheTag } from "next/cache";
 import {
   filterAndSort,
+  isNew,
   type CatalogueProduct,
   type LookupProduct,
   type ProductQuery,
@@ -10,49 +12,29 @@ import {
 } from "@/lib/catalogue";
 import { categories } from "@/lib/categories";
 import type { Product, Review, Shop } from "@/lib/types";
-import { mockData } from "@/mocks/db";
 
-// What every visitor may see: active items of active shops, rated by visible reviews only.
-// It reads the sample data today; later the same functions will ask the backend.
+// What every visitor may see: active items of active shops, rated by visible reviews only. The backend picks them;
+// this file keeps them ready for a short while, so most visits don't need the database.
 
 /** Marks everything cached here. Actions that change the catalogue refresh this tag. */
 export const CATALOGUE_TAG = "catalogue";
 
+/** Changes the site makes by itself, such as stock coming back, show up within a minute or two. */
 function cached() {
-  cacheLife("hours");
+  cacheLife("minutes");
   cacheTag(CATALOGUE_TAG);
 }
 
-const activeShops = () =>
-  mockData()
-    .shops.filter((s) => s.status === "ACTIVE")
-    .sort((a, b) => (a.id < b.id ? -1 : 1));
-
-const newestFirst = (a: Review, b: Review) => b.createdAt.localeCompare(a.createdAt) || (a.id < b.id ? 1 : -1);
-
-function ratingFrom(reviews: Review[]): RatingSummary | undefined {
-  if (!reviews.length) return undefined;
-  return { average: reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length, count: reviews.length };
-}
-
-const visibleReviews = () => mockData().reviews.filter((r) => r.status === "VISIBLE");
-
-function publicProducts(): CatalogueProduct[] {
-  const shopNames = new Map(activeShops().map((s) => [s.slug, s.name]));
-  return mockData()
-    .products.filter((p) => p.status === "ACTIVE" && shopNames.has(p.shopSlug))
-    .map((p) => ({
-      ...p,
-      shopName: shopNames.get(p.shopSlug)!,
-      rating: ratingFrom(visibleReviews().filter((r) => r.productId === p.id)),
-    }));
+async function publicProducts(): Promise<CatalogueProduct[]> {
+  "use cache";
+  cached();
+  const today = Date.now();
+  return (await marketplace.publicProducts()).map((p) => ({ ...p, isNew: isNew(p, today) }));
 }
 
 /** One page of products. `after` is the `next` value of the page before it. */
 export async function queryCatalogue(query: ProductQuery, after?: string) {
-  "use cache";
-  cached();
-  const all = filterAndSort(publicProducts(), { ...query, limit: undefined }).items;
+  const all = filterAndSort(await publicProducts(), { ...query, limit: undefined }).items;
   const start = /^\d{1,6}$/.test(after ?? "") ? Number(after) : 0;
   const end = start + (query.limit ?? all.length);
   return { items: all.slice(start, end), total: all.length, next: end < all.length ? String(end) : undefined };
@@ -65,7 +47,7 @@ export async function getPublicProduct(slug: string): Promise<CatalogueProduct |
 export async function publicShops(): Promise<Shop[]> {
   "use cache";
   cached();
-  return activeShops();
+  return marketplace.publicShops();
 }
 
 export async function getPublicShop(slug: string): Promise<Shop | undefined> {
@@ -80,15 +62,9 @@ export async function publicProductsOfShop(shopSlug: string, limit: number, afte
 export async function publicShopStats(): Promise<Record<string, { count: number; rating?: RatingSummary }>> {
   "use cache";
   cached();
-  const products = publicProducts();
+  const [shops, products, ratings] = await Promise.all([publicShops(), publicProducts(), marketplace.shopRatings()]);
   return Object.fromEntries(
-    activeShops().map((s) => [
-      s.slug,
-      {
-        count: products.filter((p) => p.shopSlug === s.slug).length,
-        rating: ratingFrom(visibleReviews().filter((r) => r.shopId === s.id)),
-      },
-    ]),
+    shops.map((s) => [s.slug, { count: products.filter((p) => p.shopSlug === s.slug).length, rating: ratings[s.id] }]),
   );
 }
 
@@ -103,20 +79,13 @@ export async function latestReviewsOfShop(
 ): Promise<{ review: Review; productTitle: string }[]> {
   "use cache";
   cached();
-  const titles = new Map(publicProducts().map((p) => [p.id, p.title]));
-  return visibleReviews()
-    .filter((r) => r.shopId === shopId && titles.has(r.productId))
-    .sort(newestFirst)
-    .slice(0, limit)
-    .map((review) => ({ review, productTitle: titles.get(review.productId)! }));
+  return marketplace.latestReviewsOfShop(shopId, limit);
 }
 
 export async function publicReviewsOfProduct(productId: string): Promise<Review[]> {
   "use cache";
   cached();
-  return visibleReviews()
-    .filter((r) => r.productId === productId)
-    .sort(newestFirst);
+  return marketplace.publicReviewsOfProduct(productId);
 }
 
 /** Up to `count` items from the same category, then from the same shop, never the item itself. */
@@ -133,9 +102,9 @@ export async function publicProductSlugs(): Promise<{ slug: string }[]> {
   return (await queryCatalogue({})).items.map(({ slug }) => ({ slug }));
 }
 
-/** generateStaticParams for the product and shop pages. */
+/** generateStaticParams for the product and shop pages. A new site has none yet, and Next.js needs at least one. */
 export function staticSlugParams<K extends string>(key: K, items: { slug: string }[]): Record<K, string>[] {
-  return items.map(({ slug }) => ({ [key]: slug }) as Record<K, string>);
+  return (items.length ? items : [{ slug: "none-yet" }]).map(({ slug }) => ({ [key]: slug }) as Record<K, string>);
 }
 
 /** Short summaries for the cart and recently viewed, in the order asked. Hidden items are left out. */
@@ -173,10 +142,10 @@ export async function searchSuggestions(q: string, limit: number): Promise<Sugge
   const fromCategories: Suggestion[] = categories
     .filter((c) => c.name.toLowerCase().includes(needle) || c.sinhala?.includes(needle))
     .map((c) => ({ label: c.name, href: `/c/${c.slug}`, kind: "Category" }));
-  const fromShops: Suggestion[] = activeShops()
+  const fromShops: Suggestion[] = (await publicShops())
     .filter((s) => s.name.toLowerCase().includes(needle) || s.craft.toLowerCase().includes(needle))
     .map((s) => ({ label: s.name, href: `/shop/${s.slug}`, kind: "Maker" }));
-  const fromProducts: Suggestion[] = filterAndSort(publicProducts(), { q: needle }).items.map((p) => ({
+  const fromProducts: Suggestion[] = filterAndSort(await publicProducts(), { q: needle }).items.map((p) => ({
     label: p.title,
     href: `/p/${p.slug}`,
     kind: "Product",

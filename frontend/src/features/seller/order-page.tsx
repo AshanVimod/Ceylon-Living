@@ -6,7 +6,7 @@ import { CustomizationDetails } from "@/components/ui/customization-details";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { BUYER_DATA_VISIBLE_DAYS } from "@/lib/config";
 import { formatDate, formatLkr } from "@/lib/format";
-import { buyerContactFor, ordersOfShop } from "@/services/orders";
+import { ordersOfShop } from "@/services/orders";
 import { sellerContext } from "@/services/shops";
 import { SellerOrderActions } from "./order-actions";
 
@@ -17,8 +17,7 @@ async function SellerOrder({ params }: { params: PageProps<"/seller/orders/[id]"
   const { shop } = await sellerContext(`/seller/orders/${id}`);
   const detail = (await ordersOfShop(shop.id)).find((o) => o.sellerOrder.id === id);
   if (!detail) notFound(); // other shops' orders too
-  const { sellerOrder: so, order, items } = detail;
-  const buyer = buyerContactFor(so, order);
+  const { sellerOrder: so, order, items, buyer } = detail;
   return (
     <>
       <p className="mb-3">

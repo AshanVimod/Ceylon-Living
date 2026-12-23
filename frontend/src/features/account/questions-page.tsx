@@ -3,28 +3,25 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { EmptyState, PageTitle } from "@/components/layout/area-shell";
 import { formatDate } from "@/lib/format";
-import { listAnswers, questionsByAuthor } from "@/services/moderation";
+import { answersOfQuestions, questionsByAuthor } from "@/services/moderation";
 import { requireUser } from "@/services/session";
-import { listProducts } from "@/services/shops";
 
 export const metadata: Metadata = { title: "My questions" };
 
 async function MyQuestions() {
   const user = await requireUser("/account/questions");
-  const questions = (await questionsByAuthor(user.id)).filter((q) => q.status !== "DELETED");
+  const questions = await questionsByAuthor(user.id);
   if (!questions.length) {
     return (
       <EmptyState title="No questions yet" text="Ask a maker about size, materials or delivery from any item page." />
     );
   }
-  const [products, allAnswers] = await Promise.all([listProducts(), listAnswers()]);
+  const allAnswers = await answersOfQuestions(questions.map((q) => q.id));
   return (
     <ul className="space-y-4">
       {questions.map((q) => {
-        const product = products.find((p) => p.id === q.productId);
-        const answers = allAnswers
-          .filter((a) => a.questionId === q.id && a.status === "VISIBLE")
-          .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+        const { product } = q;
+        const answers = allAnswers.filter((a) => a.questionId === q.id && a.status === "VISIBLE");
         return (
           <li key={q.id} className="rounded-lg border border-line bg-paper-raised p-5">
             {q.status === "HIDDEN" ? (
@@ -33,16 +30,12 @@ async function MyQuestions() {
               </p>
             ) : null}
             <p className="text-sm text-ink-soft">
-              {product ? (
-                <Link
-                  href={`/p/${product.slug}#q-${q.id}`}
-                  className="font-semibold text-forest underline underline-offset-4"
-                >
-                  {product.title}
-                </Link>
-              ) : (
-                "An item no longer listed"
-              )}
+              <Link
+                href={`/p/${product.slug}#q-${q.id}`}
+                className="font-semibold text-forest underline underline-offset-4"
+              >
+                {product.title}
+              </Link>
               , {formatDate(q.createdAt)}
             </p>
             <p className="mt-2 font-medium [overflow-wrap:anywhere]">{q.body}</p>

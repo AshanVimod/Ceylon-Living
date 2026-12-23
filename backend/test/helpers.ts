@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto";
 import { hashPassword, makeSignature } from "better-auth/crypto";
 import { afterAll, beforeEach, vi } from "vitest";
-import { sampleAddresses, samplePeople } from "../prisma/sample-people";
+import { addSampleMarketplace } from "../prisma/sample/marketplace";
+import { sampleAddresses, samplePeople } from "../prisma/sample/people";
 import type { Browser } from "../src/accounts";
 import { engine } from "../src/accounts/engine";
 import { connect, database } from "../src/database/client";
 import { sendNextEmail, type OutgoingEmail } from "../src/email/outbox";
-import { TEST_DATABASE_URL, TEST_OWNER_URL } from "./create-database";
+import { testDatabase } from "./create-database";
 
 export const SESSION_COOKIE = "ceyliving.session_token";
 export const PASSWORD = "lacquer-and-loom-42";
@@ -59,14 +60,17 @@ export async function deliverEmails(): Promise<OutgoingEmail[]> {
 
 export const linkIn = (email: OutgoingEmail) => email.text.match(/https?:\/\/\S+/)![0];
 
-/** Call at the top of a test file. Every test starts with only the sample people, and nothing leaves the computer. */
-export function useTestDatabase() {
-  process.env.DATABASE_URL = TEST_DATABASE_URL;
-  const owner = connect(TEST_OWNER_URL);
+/** Call at the top of a test file. Every test starts with the same sample data, and nothing leaves the computer. */
+export function useTestDatabase({ marketplace = false } = {}) {
+  const urls = testDatabase(process.env.VITEST_POOL_ID ?? "1");
+  process.env.DATABASE_URL = urls.website;
+  const owner = connect(urls.owner);
   beforeEach(async () => {
     await owner.$executeRaw`TRUNCATE users, verifications, rate_limits CASCADE`;
+    await owner.siteSettings.update({ where: { id: 1 }, data: { whatsappNumber: "" } });
     await owner.user.createMany({ data: samplePeople(new Date()) });
     await owner.address.createMany({ data: sampleAddresses });
+    if (marketplace) await addSampleMarketplace(owner, new Date());
     checks.length = 0;
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input instanceof Request ? input.url : input);

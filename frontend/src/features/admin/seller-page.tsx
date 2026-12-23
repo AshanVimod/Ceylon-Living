@@ -6,7 +6,7 @@ import { DataTable, Td } from "@/components/ui/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { auditActorName, formatDate } from "@/lib/format";
 import { findUserById, listUsers } from "@/services/accounts";
-import { listAuditLog } from "@/services/audit";
+import { auditLogOf } from "@/services/audit";
 import { requireRole } from "@/services/session";
 import { findShopById, productsOfShop } from "@/services/shops";
 import { ShopDecisions } from "./shop-decisions";
@@ -20,7 +20,7 @@ async function Shop({ params }: { params: PageProps<"/admin/sellers/[shopId]">["
   if (!shop) notFound();
   const owner = await findUserById(shop.ownerId);
   const items = await productsOfShop(shop);
-  const history = (await listAuditLog()).filter((a) => a.targetId === shop.id);
+  const history = await auditLogOf(shop.id);
   const userNames = new Map((await listUsers()).map((u) => [u.id, u.name]));
   return (
     <>

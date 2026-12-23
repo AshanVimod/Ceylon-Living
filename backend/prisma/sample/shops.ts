@@ -1,9 +1,9 @@
-import type { Shop } from "@/lib/types";
+import type { Shop } from "../../src/marketplace/rows";
 
-export type ShopSeed = Omit<Shop, "id" | "ownerId" | "status" | "statusReason" | "createdAt" | "updatedAt">;
+export type SampleShop = Omit<Shop, "id" | "ownerId" | "status" | "statusReason" | "createdAt" | "updatedAt">;
 
-// Demo shops, used only by seed.ts. Names and stories are illustrative.
-export const shopSeeds: ShopSeed[] = [
+// The names and stories are made up.
+export const sampleShops: SampleShop[] = [
   {
     slug: "ambalangoda-mask-house",
     name: "Ambalangoda Mask House",

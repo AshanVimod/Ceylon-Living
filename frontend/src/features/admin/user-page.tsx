@@ -5,7 +5,7 @@ import { PageTitle } from "@/components/layout/area-shell";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { auditActorName, formatDate } from "@/lib/format";
 import { findUserById, listUsers } from "@/services/accounts";
-import { listAuditLog } from "@/services/audit";
+import { auditLogOf } from "@/services/audit";
 import { activityOf } from "@/services/moderation";
 import { requireRole } from "@/services/session";
 import { listShops } from "@/services/shops";
@@ -19,7 +19,7 @@ async function UserDetail({ params }: { params: PageProps<"/admin/users/[id]">["
   const user = await findUserById(id);
   if (!user) notFound();
   const counts = await activityOf(user.id);
-  const history = (await listAuditLog()).filter((a) => a.targetId === user.id);
+  const history = await auditLogOf(user.id);
   const shop = (await listShops()).find((s) => s.ownerId === user.id);
   const userNames = new Map((await listUsers()).map((u) => [u.id, u.name]));
   const protectedUser = user.role === "ADMIN" || user.id === admin.id;

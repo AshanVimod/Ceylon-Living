@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { database, newId } from "../database/client";
 import { UserError } from "../errors";
+import { USE_LIMITS } from "../rules";
 import { visitorKey } from "./visitor-address";
 
-// Limits on sign-in, sign-up and password reset. The counts are in the database, so they hold however many copies
+// Limits on sign-in, sign-up and password reset, and on how often people post or order. The counts are in the database, so they hold however many copies
 // of the site are running. Emails and network addresses are only kept as hashes.
 
 const WINDOW_MS = 15 * 60_000;
@@ -20,12 +21,12 @@ const keys = (kind: Kind, email: string, headers: Headers) => ({
 });
 
 /** Adds one and returns the count. A single statement, so attempts at the same moment are all counted. */
-async function count(key: string, now: number): Promise<number> {
+async function count(key: string, now: number, windowMs = WINDOW_MS): Promise<number> {
   const rows = await database().$queryRaw<{ count: number }[]>`
     INSERT INTO rate_limits (id, key, count, last_request) VALUES (${newId("rl")}, ${key}, 1, ${now})
     ON CONFLICT (key) DO UPDATE SET
-      count = CASE WHEN rate_limits.last_request <= ${now - WINDOW_MS} THEN 1 ELSE rate_limits.count + 1 END,
-      last_request = CASE WHEN rate_limits.last_request <= ${now - WINDOW_MS} THEN ${now}
+      count = CASE WHEN rate_limits.last_request <= ${now - windowMs} THEN 1 ELSE rate_limits.count + 1 END,
+      last_request = CASE WHEN rate_limits.last_request <= ${now - windowMs} THEN ${now}
                           ELSE rate_limits.last_request END
     RETURNING count`;
   return rows[0]!.count;
@@ -51,4 +52,12 @@ export async function needsCheck(email: string, headers: Headers): Promise<boole
     where: { key: { in: Object.values(keys("sign-in-failed", email, headers)) } },
   });
   return rows.some((r) => Number(r.lastRequest) > Date.now() - WINDOW_MS && r.count >= FAILURES_BEFORE_CHECK);
+}
+
+/** Limits how often one person does something (see USE_LIMITS). `who` is their id, or their network for visitors. */
+export async function limitUse(kind: keyof typeof USE_LIMITS, who: string | Headers): Promise<void> {
+  const { max, windowMs } = USE_LIMITS[kind];
+  const key = typeof who === "string" ? who : `visitor:${visitorKey(who)}`;
+  if ((await count(`use:${kind}:${key}`, Date.now(), windowMs)) > max)
+    throw new UserError("You’ve done this many times in a short while. Please try again later.");
 }

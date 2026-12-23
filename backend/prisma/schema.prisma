@@ -2,8 +2,9 @@
 // Rules Prisma can't express (checks, user rights) are in the SQL files in migrations/.
 
 generator client {
-  provider = "prisma-client"
-  output   = "../src/database/generated"
+  provider        = "prisma-client"
+  output          = "../src/database/generated"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -55,6 +56,20 @@ model User {
   twoFactor           TwoFactor?
   passkeys            Passkey[]
   emailDeliveries     EmailDelivery[]
+  notifications       Notification[]
+  photos              Photo[]
+  applications        SellerApplication[] @relation("applicant")
+  applicationsDecided SellerApplication[] @relation("decider")
+  shops               Shop[]
+  orders              Order[]
+  reviews             Review[]
+  questions           ProductQuestion[]
+  answers             ProductAnswer[]
+  helpfulVotes        HelpfulVote[]
+  reportsMade         Report[]            @relation("reporter")
+  reportsClosed       Report[]            @relation("closer")
+  customRequests      CustomRequest[]
+  auditEntries        AuditEntry[]
 
   @@index([role])
   @@map("users")
@@ -202,4 +217,613 @@ model EmailDelivery {
   @@index([userId])
   @@index([status, nextAttemptAt])
   @@map("email_deliveries")
+}
+
+// ---------- Shops and items ----------
+
+enum BusinessType {
+  INDIVIDUAL
+  REGISTERED_BUSINESS
+}
+
+enum ApplicationStatus {
+  PENDING
+  NEEDS_CHANGES
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+enum ShopStatus {
+  DRAFT
+  ACTIVE
+  SUSPENDED
+  CLOSED
+}
+
+enum ProductStatus {
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
+  REJECTED
+  ARCHIVED
+  REMOVED
+}
+
+enum ProductType {
+  READY_TO_SHIP
+  MADE_TO_ORDER
+}
+
+enum Style {
+  MODERN
+  TRADITIONAL
+  MINIMAL
+  COLOURFUL
+  RUSTIC
+  CULTURAL
+}
+
+enum CustomizationKind {
+  TEXT
+  SELECT
+}
+
+enum PhotoPurpose {
+  PRODUCT_IMAGE
+  SHOP_LOGO
+  SHOP_BANNER
+  APPLICATION_PHOTO
+}
+
+/// A photo someone added. Its id is what shops, items and applications store. Sample photos aren't here: they come
+/// from Unsplash.
+model Photo {
+  id        String       @id
+  ownerId   String       @map("owner_id")
+  purpose   PhotoPurpose
+  bytes     Bytes
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+
+  @@index([ownerId])
+  @@index([createdAt])
+  @@map("photos")
+}
+
+model SellerApplication {
+  id              String            @id
+  userId          String            @map("user_id")
+  applicantName   String            @map("applicant_name")
+  phone           String
+  businessType    BusinessType      @map("business_type")
+  businessRegNo   String?           @map("business_reg_no")
+  shopName        String            @map("shop_name")
+  craft           String
+  categorySlugs   String[]          @map("category_slugs")
+  addressLine1    String            @map("address_line1")
+  addressLine2    String?           @map("address_line2")
+  city            String
+  district        String
+  postalCode      String?           @map("postal_code")
+  story           String
+  /// Private: only the applicant and admins can open these photos.
+  workPhotoIds    String[]          @map("work_photo_ids")
+  socialUrl       String?           @map("social_url")
+  acceptedTermsAt DateTime          @map("accepted_terms_at") @db.Timestamptz(3)
+  status          ApplicationStatus
+  adminNote       String?           @map("admin_note")
+  decidedById     String?           @map("decided_by_id")
+  decidedAt       DateTime?         @map("decided_at") @db.Timestamptz(3)
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user      User  @relation("applicant", fields: [userId], references: [id], onDelete: Restrict)
+  decidedBy User? @relation("decider", fields: [decidedById], references: [id], onDelete: Restrict)
+
+  /// One open application per person.
+  @@unique([userId], map: "seller_applications_one_open", where: raw("status = ANY (ARRAY['PENDING'::\"ApplicationStatus\", 'NEEDS_CHANGES'::\"ApplicationStatus\"])"))
+  @@index([userId])
+  @@index([status, createdAt])
+  @@index([decidedById])
+  @@map("seller_applications")
+}
+
+model Shop {
+  id              String     @id
+  ownerId         String     @map("owner_id")
+  slug            String     @unique
+  name            String
+  ownerName       String     @map("owner_name")
+  district        String
+  craft           String
+  story           String
+  quote           String
+  since           Int
+  isVerified      Boolean    @default(false) @map("is_verified")
+  logoPhotoId     String     @map("logo_photo_id")
+  logoAlt         String     @map("logo_alt")
+  bannerPhotoId   String     @map("banner_photo_id")
+  bannerAlt       String     @map("banner_alt")
+  portraitPhotoId String?    @map("portrait_photo_id")
+  portraitAlt     String?    @map("portrait_alt")
+  dispatchDays    String     @map("dispatch_days")
+  returnPolicy    String     @map("return_policy")
+  status          ShopStatus
+  statusReason    String?    @map("status_reason")
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner          User              @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  payoutAccount  PayoutAccount?
+  products       Product[]
+  sellerOrders   SellerOrder[]
+  payouts        Payout[]
+  reviews        Review[]
+  questions      ProductQuestion[]
+  customRequests CustomRequest[]
+
+  /// One open shop per person. After closing it they may open another.
+  @@unique([ownerId], map: "shops_one_open_per_owner", where: raw("status <> 'CLOSED'::\"ShopStatus\""))
+  @@index([ownerId])
+  @@index([status])
+  @@map("shops")
+}
+
+/// Where a shop's money goes. Only the last four digits of the account number are kept for now.
+model PayoutAccount {
+  shopId       String    @id @map("shop_id")
+  bankName     String    @map("bank_name")
+  branch       String
+  accountName  String    @map("account_name")
+  accountLast4 String    @map("account_last4")
+  /// The first transfer to this account has been recorded.
+  verifiedAt   DateTime? @map("verified_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Restrict)
+
+  @@map("payout_accounts")
+}
+
+model Product {
+  id              String        @id
+  shopId          String        @map("shop_id")
+  /// A category of the website, or empty in a draft.
+  categorySlug    String        @map("category_slug")
+  subcategory     String
+  slug            String        @unique
+  title           String
+  description     String
+  materials       String[]
+  materialNote    String        @map("material_note")
+  styles          Style[]
+  tags            String[]
+  type            ProductType
+  processingDays  Int?          @map("processing_days")
+  isCustomizable  Boolean       @map("is_customizable")
+  isHeritage      Boolean       @map("is_heritage")
+  isEcoFriendly   Boolean       @map("is_eco_friendly")
+  featuredRank    Int?          @map("featured_rank")
+  publishedAt     DateTime      @map("published_at") @db.Date
+  dimensions      String
+  care            String
+  status          ProductStatus
+  rejectionReason String?       @map("rejection_reason")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  shop          Shop                 @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  images        ProductImage[]
+  variants      ProductVariant[]
+  customization CustomizationField[]
+  orderItems    OrderItem[]
+  reviews       Review[]
+  questions     ProductQuestion[]
+
+  @@index([shopId, status])
+  @@index([status])
+  @@map("products")
+}
+
+model ProductImage {
+  productId String @map("product_id")
+  position  Int
+  photoId   String @map("photo_id")
+  alt       String
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, position])
+  @@index([photoId])
+  @@map("product_images")
+}
+
+/// The sizes or colours of an item, each with its own price and stock.
+model ProductVariant {
+  productId           String @map("product_id")
+  sku                 String
+  position            Int
+  label               String
+  priceCents          Int    @map("price_cents")
+  compareAtPriceCents Int?   @map("compare_at_price_cents")
+  stock               Int
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, sku])
+  @@map("product_variants")
+}
+
+/// What a customer fills in for a personalised item, such as a name to engrave.
+model CustomizationField {
+  productId  String            @map("product_id")
+  key        String
+  position   Int
+  label      String
+  kind       CustomizationKind
+  options    String[]
+  maxLength  Int               @map("max_length")
+  isRequired Boolean           @map("is_required")
+  helper     String?
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([productId, key])
+  @@map("customization_fields")
+}
+
+// ---------- Orders and money ----------
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  EXPIRED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum SellerOrderStatus {
+  PENDING_PAYMENT
+  NEW
+  ACCEPTED
+  IN_PROGRESS
+  DISPATCHED
+  COMPLETED
+  CANCELLED
+  REFUNDED
+}
+
+enum PayoutStatus {
+  SCHEDULED
+  PAID
+}
+
+/// What a customer ordered and pays for at once. Each shop in it gets its own SellerOrder.
+model Order {
+  id               String        @id
+  orderNumber      String        @unique @map("order_number")
+  /// Empty when the customer ordered without signing in.
+  customerId       String?       @map("customer_id")
+  /// A copy made at checkout. Later changes to saved addresses don't touch it.
+  shippingAddress  Json          @map("shipping_address")
+  subtotalCents    Int           @map("subtotal_cents")
+  shippingCents    Int           @map("shipping_cents")
+  totalCents       Int           @map("total_cents")
+  placedAt         DateTime      @map("placed_at") @db.Timestamptz(3)
+  paymentStatus    PaymentStatus @map("payment_status")
+  /// The customer is asked to pay before this time.
+  expiresAt        DateTime?     @map("expires_at") @db.Timestamptz(3)
+  /// When an admin saw the money in the bank account.
+  paidAt           DateTime?     @map("paid_at") @db.Timestamptz(3)
+  /// The bank reference of the transfer, in capitals. One transfer pays for one order.
+  paymentReference String?       @unique @map("payment_reference")
+
+  customer     User?         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  sellerOrders SellerOrder[]
+
+  @@index([customerId, placedAt])
+  @@index([paymentStatus, expiresAt])
+  @@map("orders")
+}
+
+/// One shop's part of an order.
+model SellerOrder {
+  id               String            @id
+  orderId          String            @map("order_id")
+  shopId           String            @map("shop_id")
+  status           SellerOrderStatus
+  subtotalCents    Int               @map("subtotal_cents")
+  shippingCents    Int               @map("shipping_cents")
+  courierName      String?           @map("courier_name")
+  trackingRef      String?           @map("tracking_ref")
+  cancelReason     String?           @map("cancel_reason")
+  acceptedAt       DateTime?         @map("accepted_at") @db.Timestamptz(3)
+  dispatchedAt     DateTime?         @map("dispatched_at") @db.Timestamptz(3)
+  completedAt      DateTime?         @map("completed_at") @db.Timestamptz(3)
+  /// A paid order the maker hasn't accepted by then is cancelled.
+  acceptDeadlineAt DateTime?         @map("accept_deadline_at") @db.Timestamptz(3)
+  refundReference  String?           @map("refund_reference")
+  updatedAt        DateTime          @map("updated_at") @db.Timestamptz(3)
+  /// The payout that includes this order. An order is paid out once.
+  payoutId         String?           @map("payout_id")
+
+  order  Order       @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  shop   Shop        @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  payout Payout?     @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+  items  OrderItem[]
+
+  @@unique([orderId, shopId])
+  @@index([shopId, status])
+  @@index([status])
+  @@index([payoutId])
+  @@map("seller_orders")
+}
+
+/// Titles and prices are copies made at checkout, so an order never changes when the item does.
+model OrderItem {
+  id             String  @id
+  sellerOrderId  String  @map("seller_order_id")
+  productId      String  @map("product_id")
+  variantSku     String  @map("variant_sku")
+  productTitle   String  @map("product_title")
+  variantLabel   String  @map("variant_label")
+  unitPriceCents Int     @map("unit_price_cents")
+  quantity       Int
+  /// What the customer asked for, by the label of the field.
+  customization  Json?
+  /// Checkout took this quantity out of stock. It goes back when the order isn't paid.
+  stockReserved  Boolean @default(false) @map("stock_reserved")
+
+  sellerOrder SellerOrder @relation(fields: [sellerOrderId], references: [id], onDelete: Restrict)
+  product     Product     @relation(fields: [productId], references: [id], onDelete: Restrict)
+  review      Review?
+
+  @@index([sellerOrderId])
+  @@index([productId])
+  @@map("order_items")
+}
+
+/// One bank transfer to a shop, for the delivered orders that point to it.
+model Payout {
+  id              String       @id
+  shopId          String       @map("shop_id")
+  periodStart     DateTime     @map("period_start") @db.Timestamptz(3)
+  periodEnd       DateTime     @map("period_end") @db.Timestamptz(3)
+  grossCents      Int          @map("gross_cents")
+  commissionCents Int          @map("commission_cents")
+  refundsCents    Int          @default(0) @map("refunds_cents")
+  netCents        Int          @map("net_cents")
+  status          PayoutStatus
+  paidAt          DateTime?    @map("paid_at") @db.Timestamptz(3)
+  reference       String?
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  shop         Shop          @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  sellerOrders SellerOrder[]
+
+  @@index([shopId])
+  @@map("payouts")
+}
+
+// ---------- Reviews, questions and requests ----------
+
+enum ContentStatus {
+  VISIBLE
+  HIDDEN
+  DELETED
+}
+
+enum AnswerAuthorRole {
+  SELLER
+  ADMIN
+}
+
+enum ReportTargetType {
+  PRODUCT
+  SHOP
+  REVIEW
+  QUESTION
+  ANSWER
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum VoteTargetType {
+  REVIEW
+  QUESTION
+}
+
+enum CustomRequestStatus {
+  OPEN
+  QUOTED
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+model Review {
+  id              String        @id
+  productId       String        @map("product_id")
+  shopId          String        @map("shop_id")
+  /// Only people who received an item can review it, once.
+  orderItemId     String        @unique @map("order_item_id")
+  authorId        String        @map("author_id")
+  authorName      String        @map("author_name")
+  rating          Int
+  comment         String?
+  status          ContentStatus @default(VISIBLE)
+  statusReason    String?       @map("status_reason")
+  sellerReply     String?       @map("seller_reply")
+  sellerRepliedAt DateTime?     @map("seller_replied_at") @db.Timestamptz(3)
+  /// A reply from the CeyLiving team.
+  ceylivingReply  String?       @map("ceyliving_reply")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  editedAt        DateTime?     @map("edited_at") @db.Timestamptz(3)
+
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Restrict)
+  shop      Shop      @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([productId, status])
+  @@index([shopId])
+  @@index([authorId])
+  @@map("reviews")
+}
+
+model ProductQuestion {
+  id           String        @id
+  productId    String        @map("product_id")
+  shopId       String        @map("shop_id")
+  authorId     String        @map("author_id")
+  authorName   String        @map("author_name")
+  body         String
+  status       ContentStatus @default(VISIBLE)
+  statusReason String?       @map("status_reason")
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  product Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  shop    Shop            @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  author  User            @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  answers ProductAnswer[]
+
+  @@index([productId])
+  @@index([shopId])
+  @@index([authorId])
+  @@map("product_questions")
+}
+
+model ProductAnswer {
+  id           String           @id
+  questionId   String           @map("question_id")
+  authorId     String           @map("author_id")
+  authorRole   AnswerAuthorRole @map("author_role")
+  body         String
+  status       ContentStatus    @default(VISIBLE)
+  statusReason String?          @map("status_reason")
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  question ProductQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  author   User            @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([questionId])
+  @@index([authorId])
+  @@map("product_answers")
+}
+
+/// "Helpful" on a review or question, once per person.
+model HelpfulVote {
+  userId     String         @map("user_id")
+  targetType VoteTargetType @map("target_type")
+  targetId   String         @map("target_id")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, targetType, targetId])
+  @@index([targetType, targetId])
+  @@map("helpful_votes")
+}
+
+model Report {
+  id           String           @id
+  reporterId   String           @map("reporter_id")
+  targetType   ReportTargetType @map("target_type")
+  targetId     String           @map("target_id")
+  reason       String
+  details      String?
+  status       ReportStatus     @default(OPEN)
+  resolvedById String?          @map("resolved_by_id")
+  resolution   String?
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  reporter   User  @relation("reporter", fields: [reporterId], references: [id], onDelete: Restrict)
+  resolvedBy User? @relation("closer", fields: [resolvedById], references: [id], onDelete: Restrict)
+
+  /// One open report per person about the same thing.
+  @@unique([reporterId, targetType, targetId], map: "reports_one_open_per_reporter", where: raw("status = 'OPEN'::\"ReportStatus\""))
+  @@index([targetType, targetId, status])
+  @@index([status])
+  @@index([reporterId])
+  @@index([resolvedById])
+  @@map("reports")
+}
+
+/// A customer asks a maker for something made to order. The maker sends a price or declines.
+model CustomRequest {
+  id              String              @id
+  customerId      String              @map("customer_id")
+  customerName    String              @map("customer_name")
+  shopId          String              @map("shop_id")
+  message         String
+  budgetCents     Int?                @map("budget_cents")
+  status          CustomRequestStatus @default(OPEN)
+  quotePriceCents Int?                @map("quote_price_cents")
+  quoteDays       Int?                @map("quote_days")
+  quoteMessage    String?             @map("quote_message")
+  quotedAt        DateTime?           @map("quoted_at") @db.Timestamptz(3)
+  declineReason   String?             @map("decline_reason")
+  createdAt       DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime            @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  customer User @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  shop     Shop @relation(fields: [shopId], references: [id], onDelete: Restrict)
+
+  @@index([customerId])
+  @@index([shopId])
+  @@index([status, updatedAt])
+  @@map("custom_requests")
+}
+
+// ---------- The site itself ----------
+
+model Notification {
+  id        String    @id
+  userId    String    @map("user_id")
+  type      String
+  title     String
+  href      String
+  readAt    DateTime? @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+/// What admins did, and why. The website can add to it, but never change or remove anything.
+model AuditEntry {
+  id         String   @id
+  /// Empty when the site did it by itself (src/marketplace/automatic.ts).
+  actorId    String?  @map("actor_id")
+  action     String
+  targetType String   @map("target_type")
+  targetId   String   @map("target_id")
+  reason     String?
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([actorId])
+  @@map("audit_log")
+}
+
+/// What admins can change about the whole site. One row, made by the migration.
+model SiteSettings {
+  id             Int    @id @default(1)
+  /// Where orders are sent, digits only with the country code. Empty turns ordering off.
+  whatsappNumber String @default("") @map("whatsapp_number")
+
+  @@map("site_settings")
 }

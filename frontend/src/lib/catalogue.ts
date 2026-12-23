@@ -1,4 +1,5 @@
 import { categories } from "./categories";
+import { MS } from "./config";
 import type { Material, Photo, Product, ProductType, Style } from "./types";
 
 // Catalogue rules that are safe in the browser: labels, query parsing, filtering and sorting of a given list.
@@ -43,7 +44,7 @@ export interface RatingSummary {
 }
 
 /** A public product as the storefront shows it: with its shop name and rating from visible reviews. */
-export type CatalogueProduct = Product & { shopName: string; rating?: RatingSummary };
+export type CatalogueProduct = Product & { shopName: string; isNew: boolean; rating?: RatingSummary };
 
 /** The small product summary the browser fetches for the cart, wishlist and recently viewed. */
 export interface LookupProduct {
@@ -96,9 +97,9 @@ export function isAvailable(p: Pick<Product, "type" | "variants">): boolean {
   return p.type === "MADE_TO_ORDER" || p.variants.some((v) => v.stock > 0);
 }
 
-export function isNew(p: Pick<Product, "publishedAt">): boolean {
-  const days = (Date.parse("2026-10-22") - Date.parse(p.publishedAt)) / 86_400_000;
-  return days <= 14;
+/** On sale for at most two weeks. */
+export function isNew(p: Pick<Product, "publishedAt">, now: number): boolean {
+  return (now - Date.parse(p.publishedAt)) / MS.day < 15;
 }
 
 /** Bayesian average so a single five-star review can't outrank a well-reviewed product. */
@@ -166,7 +167,7 @@ const sorters: Record<SortValue, (a: CatalogueProduct, b: CatalogueProduct) => n
 };
 
 /**
- * Filters, sorts and limits a list of products. The backend must follow the same rules.
+ * Filters, sorts and limits a list of products.
  */
 export function filterAndSort(list: CatalogueProduct[], query: ProductQuery) {
   const filtered = list.filter((p) => matchesFilters(p, query)).sort(sorters[query.sort ?? "featured"]);

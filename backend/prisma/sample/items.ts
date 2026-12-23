@@ -1,21 +1,21 @@
-import type { Product } from "@/lib/types";
+import type { Product } from "../../src/marketplace/rows";
 
-/** Sample review text; seed.ts turns each one into a Review linked to a demo order. */
-export interface SeedReview {
+/** Sample review text. Each one becomes a review of a delivered sample order. */
+export interface SampleReview {
   customerName: string;
   rating: number;
   comment: string;
   date: string;
 }
 
-export type ProductSeed = Omit<Product, "id" | "status" | "rejectionReason" | "createdAt" | "updatedAt"> & {
-  reviews: SeedReview[];
+export type SampleItem = Omit<Product, "id" | "shopId" | "status" | "rejectionReason" | "createdAt" | "updatedAt"> & {
+  reviews: SampleReview[];
 };
 
 type Optional = "reviews" | "isEcoFriendly" | "isHeritage" | "isCustomizable" | "tags" | "styles";
-type Draft = Omit<ProductSeed, Optional> & Partial<Pick<ProductSeed, Optional>>;
+type Draft = Omit<SampleItem, Optional> & Partial<Pick<SampleItem, Optional>>;
 
-function product(d: Draft): ProductSeed {
+function product(d: Draft): SampleItem {
   return {
     reviews: [],
     isEcoFriendly: false,
@@ -27,8 +27,8 @@ function product(d: Draft): ProductSeed {
   };
 }
 
-// Demo catalogue, used only by seed.ts. Prices are integer cents (LKR 18,500.00 = 1850000).
-export const productSeeds: ProductSeed[] = [
+// Prices are whole cents: LKR 18,500.00 is 1850000. The dates move along with today (see marketplace.ts).
+export const sampleItems: SampleItem[] = [
   // ---------- Wood carvings ----------
   product({
     slug: "naga-raksha-mask",

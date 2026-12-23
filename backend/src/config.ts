@@ -66,6 +66,12 @@ export function config(): Config {
   return (cached ??= readConfig(process.env));
 }
 
+/** Building the site reads its shops and items, but needs no secrets: only then may the other settings be missing. */
+export function databaseUrl(): string {
+  if (process.env.NEXT_PHASE === "phase-production-build") return process.env.DATABASE_URL || LOCAL.DATABASE_URL;
+  return config().DATABASE_URL;
+}
+
 /** Choosing a sample person instead of signing in: only in development, on this computer. */
 export function demoSignInAllowed(): boolean {
   return process.env.NODE_ENV !== "production" && isLocalSite(config().SITE_URL);

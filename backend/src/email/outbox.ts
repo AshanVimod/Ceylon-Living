@@ -1,6 +1,6 @@
 import { createTransport, type Transporter, type TransportOptions } from "nodemailer";
 import { config } from "../config";
-import { database, newId } from "../database/client";
+import { database, newId, type Tx } from "../database/client";
 import { Prisma } from "../database/generated/client";
 import { EMAILS, renderEmail, type EmailData, type EmailName } from "./templates";
 
@@ -13,8 +13,13 @@ const CLAIM_MS = 2 * 60_000;
 /** Waits after a failed try: 30 seconds, then 1, 2, 4 and 8 minutes. */
 const retryDelayMs = (attempts: number) => 30_000 * 2 ** (attempts - 1);
 
-export async function queueEmail<N extends EmailName>(template: N, userId: string, data: EmailData<N>): Promise<void> {
-  await database().emailDelivery.create({
+export async function queueEmail<N extends EmailName>(
+  template: N,
+  userId: string,
+  data: EmailData<N>,
+  db: Tx = database(),
+): Promise<void> {
+  await db.emailDelivery.create({
     data: { id: newId("eml"), template, userId, data: EMAILS[template].parse(data) },
   });
 }
