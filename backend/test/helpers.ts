@@ -60,14 +60,28 @@ export async function deliverEmails(): Promise<OutgoingEmail[]> {
 
 export const linkIn = (email: OutgoingEmail) => email.text.match(/https?:\/\/\S+/)![0];
 
+const STARTING_SETTINGS = {
+  whatsappNumber: "",
+  commissionRateBps: 1000,
+  shippingFeeCents: 45000,
+  freeShippingFromCents: 1500000,
+};
+
 /** Call at the top of a test file. Every test starts with the same sample data, and nothing leaves the computer. */
 export function useTestDatabase({ marketplace = false } = {}) {
   const urls = testDatabase(process.env.VITEST_POOL_ID ?? "1");
   process.env.DATABASE_URL = urls.website;
   const owner = connect(urls.owner);
+  let categories: Awaited<ReturnType<typeof owner.category.findMany>>;
+  const restoreCategories = async () => {
+    await owner.category.deleteMany();
+    await owner.category.createMany({ data: categories });
+  };
   beforeEach(async () => {
     await owner.$executeRaw`TRUNCATE users, verifications, rate_limits CASCADE`;
-    await owner.siteSettings.update({ where: { id: 1 }, data: { whatsappNumber: "" } });
+    await owner.siteSettings.update({ where: { id: 1 }, data: STARTING_SETTINGS });
+    categories ??= await owner.category.findMany();
+    await restoreCategories();
     await owner.user.createMany({ data: samplePeople(new Date()) });
     await owner.address.createMany({ data: sampleAddresses });
     if (marketplace) await addSampleMarketplace(owner, new Date());
@@ -88,6 +102,9 @@ export function useTestDatabase({ marketplace = false } = {}) {
   });
   afterAll(async () => {
     vi.unstubAllGlobals();
+    // The next test file starts with the categories of the migration too.
+    await owner.$executeRaw`TRUNCATE users CASCADE`;
+    await restoreCategories();
     await Promise.all([owner.$disconnect(), database().$disconnect()]);
   });
 }

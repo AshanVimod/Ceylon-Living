@@ -10,14 +10,14 @@ import {
   type RatingSummary,
   type Suggestion,
 } from "@/lib/catalogue";
-import { categories } from "@/lib/categories";
 import type { Product, Review, Shop } from "@/lib/types";
+import { CATALOGUE_TAG } from "./catalogue-tag";
+import { getCategories } from "./categories";
 
 // What every visitor may see: active items of active shops, rated by visible reviews only. The backend picks them;
 // this file keeps them ready for a short while, so most visits don't need the database.
 
-/** Marks everything cached here. Actions that change the catalogue refresh this tag. */
-export const CATALOGUE_TAG = "catalogue";
+export { CATALOGUE_TAG };
 
 /** Changes the site makes by itself, such as stock coming back, show up within a minute or two. */
 function cached() {
@@ -139,7 +139,7 @@ export async function productCountByCategory(slug: string): Promise<number> {
 export async function searchSuggestions(q: string, limit: number): Promise<Suggestion[]> {
   const needle = q.normalize("NFC").trim().toLowerCase();
   if (needle.length < 2) return [];
-  const fromCategories: Suggestion[] = categories
+  const fromCategories: Suggestion[] = (await getCategories())
     .filter((c) => c.name.toLowerCase().includes(needle) || c.sinhala?.includes(needle))
     .map((c) => ({ label: c.name, href: `/c/${c.slug}`, kind: "Category" }));
   const fromShops: Suggestion[] = (await publicShops())

@@ -14,4 +14,10 @@ export const cancelUnpaidSchema = z.object({
   orderId: id,
   reason: reason(TEXT_LIMITS.reasonMin, TEXT_LIMITS.reasonMax),
 });
+export const cancelPaidSchema = z.object({
+  sellerOrderId: id,
+  reason: reason(TEXT_LIMITS.reasonMin, TEXT_LIMITS.reasonMax),
+  /** A ticked box sends "on"; an empty one sends nothing. */
+  restock: z.literal("on").optional().transform(Boolean),
+});
 export const refundSchema = z.object({ sellerOrderId: id, reference });

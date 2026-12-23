@@ -1,10 +1,7 @@
 import { z } from "zod";
-import { categories } from "@/lib/categories";
 import { TEXT_LIMITS, UPLOAD_LIMITS } from "@/lib/config";
-import { district, httpsUrl, optionalText, phone, reason, text } from "./common";
+import { categorySlug, district, httpsUrl, optionalText, phone, reason, text } from "./common";
 import { photoId } from "./photo";
-
-const categorySlugs = categories.map((c) => c.slug) as [string, ...string[]];
 
 /** Categories a shop plans to sell in. */
 export const MAX_APPLICATION_CATEGORIES = 6;
@@ -30,7 +27,7 @@ export const applicationSchema = z
     shopName: text("a shop name", 3, 60),
     craft: text("your craft", 3, 120),
     categorySlugs: z
-      .array(z.enum(categorySlugs, { error: "Choose categories from the list." }))
+      .array(categorySlug)
       .min(1, "Choose at least one category you plan to sell in.")
       .max(MAX_APPLICATION_CATEGORIES, `Choose at most ${MAX_APPLICATION_CATEGORIES} categories.`)
       .transform((list) => [...new Set(list)]),

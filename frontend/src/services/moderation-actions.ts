@@ -74,13 +74,14 @@ export async function resolveReportAction(_: ActionState, form: FormData): Promi
   });
 }
 
-/** Gives a customer admin access. */
+/** Gives a customer admin access, or takes it away. */
 export async function changeRoleAction(_: ActionState, form: FormData): Promise<ActionResult> {
   return runAction(async () => {
     const admin = await requireAdmin();
-    const { userId, reason } = parseInput(roleChangeSchema, formToObject(form));
-    await marketplace.makeAdmin(admin.id, userId, reason);
+    const { userId, role, reason } = parseInput(roleChangeSchema, formToObject(form));
+    if (role === "ADMIN") await marketplace.makeAdmin(admin.id, userId, reason);
+    else await marketplace.removeAdmin(admin.id, userId, reason);
     refresh();
-    return { ok: true, message: "Role changed." };
+    return { ok: true, message: role === "ADMIN" ? "This person is an admin now." : "Admin access removed." };
   });
 }

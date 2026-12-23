@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { SEARCH_SUGGESTION_LIMIT } from "@/lib/config";
 import { lookupProducts, searchSuggestions } from "@/services/catalogue";
+import { getFees } from "@/services/settings";
 
 const MAX_SLUGS = 50;
 const SLUG = /^[a-z0-9-]{1,80}$/;
@@ -16,5 +17,6 @@ export async function GET(request: NextRequest) {
     .split(",")
     .filter((s) => SLUG.test(s))
     .slice(0, MAX_SLUGS);
-  return Response.json({ products: await lookupProducts(slugs) });
+  const [products, fees] = await Promise.all([lookupProducts(slugs), getFees()]);
+  return Response.json({ products, fees });
 }

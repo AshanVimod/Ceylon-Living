@@ -7,21 +7,30 @@ export const MS = { hour: HOUR, day: DAY } as const;
 
 // ---------- Money. Amounts are whole cents. ----------
 
-export const SHIPPING_FEE_PER_SHOP_CENTS = 45000;
-export const FREE_SHIPPING_THRESHOLD_CENTS = 1500000;
-/** CeyLiving's share of the item price, in hundredths of a percent: 1000 is 10%. */
-export const COMMISSION_RATE_BPS = 1000;
+/** What admins set on the Settings page. */
+export interface Fees {
+  /** CeyLiving's share of the item price, in hundredths of a percent: 1000 is 10%. */
+  commissionRateBps: number;
+  /** One flat delivery fee per shop, free when the items of that shop cost at least `freeShippingFromCents`. */
+  shippingFeeCents: number;
+  freeShippingFromCents: number;
+}
+/** The highest values the Settings page accepts, so a slip of the finger can't do much harm. */
+export const FEE_LIMITS = {
+  commissionRateBps: 5000,
+  shippingFeeCents: 1_000_000,
+  freeShippingFromCents: 100_000_000,
+} as const;
 /** Earnings become payable this many days after delivery. */
 export const PAYOUT_HOLD_DAYS = 7;
 
-/** One flat delivery fee per shop, free from the threshold up. */
-export function shippingForSubtotal(subtotalCents: number): number {
-  return subtotalCents >= FREE_SHIPPING_THRESHOLD_CENTS ? 0 : SHIPPING_FEE_PER_SHOP_CENTS;
+export function shippingForSubtotal(subtotalCents: number, fees: Fees): number {
+  return subtotalCents >= fees.freeShippingFromCents ? 0 : fees.shippingFeeCents;
 }
 
-/** Delivery fees go to the seller in full. */
-export function commissionFor({ subtotalCents }: { subtotalCents: number }): number {
-  return Math.round((subtotalCents * COMMISSION_RATE_BPS) / 10_000);
+/** The commission of one order, at the rate it was placed with. Delivery fees go to the seller in full. */
+export function commissionFor(order: { subtotalCents: number; commissionRateBps: number }): number {
+  return Math.round((order.subtotalCents * order.commissionRateBps) / 10_000);
 }
 
 // ---------- Orders ----------

@@ -37,10 +37,10 @@ export const declineRequestSchema = z.object({ requestId: id, reason: text("a re
 
 export const quoteResponseSchema = z.object({ requestId: id, response: z.enum(["accept", "decline"]) });
 
-/** Admins can promote a customer to admin; every change is audited with a reason. */
+/** Admins give and take away admin access; every change is audited with a reason. */
 export const roleChangeSchema = z.object({
   userId: id,
-  role: z.literal("ADMIN"),
+  role: z.enum(["ADMIN", "CUSTOMER"]),
   reason: reason(T.reasonMin, T.reasonMax),
 });
 

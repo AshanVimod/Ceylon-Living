@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { PageTitle } from "@/components/layout/area-shell";
 import { APPROVED_ITEMS_FOR_AUTOPUBLISH } from "@/lib/config";
+import { getCategories } from "@/services/categories";
 import { approvedCount, sellerContext } from "@/services/shops";
 import { ProductForm } from "./product-form";
 
@@ -17,7 +18,7 @@ async function NewProduct() {
           ? "Submitted items go on sale straight away."
           : `Your first ${APPROVED_ITEMS_FOR_AUTOPUBLISH} items are checked by our team before they go on sale (${approved} approved so far).`}
       </p>
-      <ProductForm />
+      <ProductForm categories={await getCategories()} />
     </>
   );
 }

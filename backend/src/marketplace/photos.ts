@@ -66,6 +66,7 @@ export async function removeUnusedPhotos(now = new Date()): Promise<number> {
   return database().$executeRaw`
     DELETE FROM photos p WHERE p.created_at < ${new Date(now.getTime() - UNUSED_AFTER)}
       AND NOT EXISTS (SELECT 1 FROM product_images i WHERE i.photo_id = p.id)
+      AND NOT EXISTS (SELECT 1 FROM categories c WHERE c.photo_id = p.id)
       AND NOT EXISTS (SELECT 1 FROM shops s WHERE p.id IN (s.logo_photo_id, s.banner_photo_id, s.portrait_photo_id))
       AND NOT EXISTS (SELECT 1 FROM seller_applications a WHERE p.id = ANY (a.work_photo_ids))`;
 }

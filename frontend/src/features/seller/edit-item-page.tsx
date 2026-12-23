@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageTitle } from "@/components/layout/area-shell";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { getCategories } from "@/services/categories";
 import { findProductById, sellerContext } from "@/services/shops";
 import { ProductForm } from "./product-form";
 
@@ -23,7 +24,7 @@ async function EditProduct({ params }: { params: PageProps<"/seller/products/[id
           Changes needed: {product.rejectionReason} Edit and submit again.
         </p>
       ) : null}
-      <ProductForm product={product} />
+      <ProductForm categories={await getCategories()} product={product} />
       <p className="mt-6">
         <Link href="/seller/products" className="text-sm font-semibold text-forest underline underline-offset-4">
           Back to items

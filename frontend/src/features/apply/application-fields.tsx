@@ -3,9 +3,8 @@
 import { useState } from "react";
 import { FormInput, useFieldErrorUnder } from "@/components/forms/action-form";
 import { PhotoUpload } from "@/components/forms/photo-upload";
-import { categories } from "@/lib/categories";
 import { UPLOAD_LIMITS } from "@/lib/config";
-import type { BusinessType, SellerApplication } from "@/lib/types";
+import type { BusinessType, Category, SellerApplication } from "@/lib/types";
 import { MAX_APPLICATION_CATEGORIES } from "@/lib/validation/application";
 
 // Field groups of the shop application form, kept apart so each file stays small.
@@ -85,8 +84,9 @@ export function BusinessFields({ existing }: { existing?: SellerApplication }) {
   );
 }
 
-export function CategoryFields({ initial }: { initial: string[] }) {
-  const [chosen, setChosen] = useState<string[]>(initial);
+export function CategoryFields({ categories, initial }: { categories: Category[]; initial: string[] }) {
+  // A category chosen earlier may be gone by now.
+  const [chosen, setChosen] = useState(() => initial.filter((slug) => categories.some((c) => c.slug === slug)));
   const error = useFieldErrorUnder("categorySlugs");
   const full = chosen.length >= MAX_APPLICATION_CATEGORIES;
   const toggle = (slug: string) =>

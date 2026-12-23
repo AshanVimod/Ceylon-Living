@@ -3,7 +3,11 @@ import * as marketplace from "@ceyliving/backend/marketplace";
 import { expect, it, vi } from "vitest";
 import { queryCatalogue, searchSuggestions, staticSlugParams } from "./catalogue";
 
-vi.mock("@ceyliving/backend/marketplace", () => ({ publicProducts: vi.fn(), publicShops: async () => [] }));
+vi.mock("@ceyliving/backend/marketplace", () => ({
+  publicProducts: vi.fn(),
+  publicShops: async () => [],
+  listCategories: async () => [],
+}));
 
 type Item = Awaited<ReturnType<typeof marketplace.publicProducts>>[number];
 const DAY = 86_400_000;

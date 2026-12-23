@@ -5,7 +5,7 @@ import { limitUse } from "../security/attempts";
 import { isDuplicate } from "./flow";
 import { audit, notify } from "./messages";
 import { toOrder, toOrderItem, toProduct, withParts, type Product, type ShippingAddress } from "./rows";
-import { getWhatsAppNumber } from "./settings";
+import { getFees, getWhatsAppNumber } from "./settings";
 
 // Placing an order. It then waits for a bank transfer that staff check by hand (payments.ts).
 
@@ -104,10 +104,11 @@ export async function placeOrder(input: Checkout, customerId?: string): Promise<
     await transaction(async (tx) => {
       const lines = await readLines(tx, input.lines);
       await takeStock(tx, lines);
+      const fees = await getFees(tx);
 
       const shops = [...Map.groupBy(lines, (l) => l.product.shopId)].map(([shopId, shopLines]) => {
         const subtotalCents = shopLines.reduce((sum, l) => sum + l.variant.priceCents * l.quantity, 0);
-        return { shopId, lines: shopLines, subtotalCents, shippingCents: shippingForSubtotal(subtotalCents) };
+        return { shopId, lines: shopLines, subtotalCents, shippingCents: shippingForSubtotal(subtotalCents, fees) };
       });
       const subtotalCents = shops.reduce((sum, s) => sum + s.subtotalCents, 0);
       const shippingCents = shops.reduce((sum, s) => sum + s.shippingCents, 0);
@@ -137,6 +138,7 @@ export async function placeOrder(input: Checkout, customerId?: string): Promise<
           status: "PENDING_PAYMENT" as const,
           subtotalCents: s.subtotalCents,
           shippingCents: s.shippingCents,
+          commissionRateBps: fees.commissionRateBps,
           updatedAt: now,
         })),
       });
@@ -212,16 +214,7 @@ export async function cancelUnpaid(orderId: string, adminId: string | null, reas
       where: { orderId },
       data: { status: "CANCELLED", cancelReason: reason, updatedAt: new Date() },
     });
-    const items = await tx.orderItem.findMany({
-      where: { sellerOrder: { orderId }, stockReserved: true },
-      orderBy: [{ productId: "asc" }, { variantSku: "asc" }],
-    });
-    for (const item of items)
-      await tx.productVariant.updateMany({
-        // The label too: if the seller changed the options since, the number may now mean something else.
-        where: { productId: item.productId, sku: item.variantSku, label: item.variantLabel },
-        data: { stock: { increment: item.quantity } },
-      });
+    await returnStock(tx, { orderId });
     const order = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
     await notify(tx, order.customerId, {
       type: "order.cancelled",
@@ -238,6 +231,20 @@ export async function cancelUnpaid(orderId: string, adminId: string | null, reas
     await audit(tx, adminId, "order.cancelled", "ORDER", orderId, { reason, before: "PENDING", after: "EXPIRED" });
     return true;
   });
+}
+
+/** Puts the items of a cancelled order back in stock. */
+export async function returnStock(tx: Tx, sellerOrder: { id: string } | { orderId: string }): Promise<void> {
+  const items = await tx.orderItem.findMany({
+    where: { sellerOrder, stockReserved: true },
+    orderBy: [{ productId: "asc" }, { variantSku: "asc" }],
+  });
+  for (const item of items)
+    await tx.productVariant.updateMany({
+      // The label too: if the seller changed the options since, the number may now mean something else.
+      where: { productId: item.productId, sku: item.variantSku, label: item.variantLabel },
+      data: { stock: { increment: item.quantity } },
+    });
 }
 
 /** Orders whose time to pay is over, and the extra time to check their slip too. */

@@ -1,6 +1,6 @@
 import type { Database, Prisma } from "../../src/database/client";
 import type { SellerOrderStatus } from "../../src/database/generated/client";
-import { MS, SHIPPING_FEE_PER_SHOP_CENTS } from "../../src/rules";
+import { MS } from "../../src/rules";
 import { sampleItems, type SampleItem } from "./items";
 import { sampleShops } from "./shops";
 
@@ -113,7 +113,7 @@ export async function addSampleMarketplace(db: Database, now: Date): Promise<voi
     const n = String(101 + orders.length).padStart(6, "0");
     const variant = item.variants[0]!;
     const sent = status === "DISPATCHED" || status === "COMPLETED";
-    const amounts = { subtotalCents: variant.priceCents, shippingCents: SHIPPING_FEE_PER_SHOP_CENTS };
+    const amounts = { subtotalCents: variant.priceCents, shippingCents: 45000 };
     orders.push({
       ...amounts,
       id: `order_${n}`,
@@ -130,6 +130,7 @@ export async function addSampleMarketplace(db: Database, now: Date): Promise<voi
       id: `so_${n}`,
       orderId: `order_${n}`,
       shopId: shopId(item.shopSlug),
+      commissionRateBps: 1000,
       status,
       acceptedAt: status === "NEW" ? undefined : placedAt,
       ...(sent && { courierName: "Pronto Lanka", trackingRef: `PL${n}`, dispatchedAt: placedAt }),

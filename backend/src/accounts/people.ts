@@ -84,6 +84,13 @@ export async function changeRole(id: string, from: Person["role"], to: Person["r
   return count > 0;
 }
 
+/** Locks the admins, so two of them can't take each other's access away at the same moment. Returns their ids. */
+export async function lockAdmins(tx: Tx): Promise<string[]> {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM users WHERE role = 'ADMIN' AND deleted_at IS NULL ORDER BY id FOR UPDATE`;
+  return rows.map((row) => row.id);
+}
+
 /** Limits, or gives back, someone's right to post reviews and questions. */
 export async function restrictPosting(
   id: string,

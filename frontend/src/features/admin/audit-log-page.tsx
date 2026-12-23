@@ -14,6 +14,7 @@ const TYPES = [
   "APPLICATION",
   "SHOP",
   "PRODUCT",
+  "CATEGORY",
   "REVIEW",
   "QUESTION",
   "ANSWER",

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { parseProductQuery } from "@/lib/catalogue";
 import { PAGE_SIZE } from "@/lib/config";
-import { categories } from "@/lib/categories";
+import type { Category } from "@/lib/types";
 import { queryCatalogue } from "@/services/catalogue";
+import { getCategories } from "@/services/categories";
 import { ProductGrid, ProductGridSkeleton } from "@/features/product/product-card";
 import { LoadMore } from "./load-more";
 import { FilterSidebar, ResultsToolbar } from "./filters";
@@ -18,7 +19,8 @@ interface CatalogueResultsProps {
 
 export async function CatalogueResults({ searchParams, category, basePath }: CatalogueResultsProps) {
   const raw = await searchParams;
-  const query = parseProductQuery(raw);
+  const categories = await getCategories();
+  const query = parseProductQuery(raw, categories);
   if (category) query.category = category;
   // Without JavaScript, "Load more" is a link to ?after=<cursor>: that page starts after the last item shown.
   const after = typeof raw.after === "string" ? raw.after : undefined;
@@ -33,9 +35,9 @@ export async function CatalogueResults({ searchParams, category, basePath }: Cat
 
   return (
     <div className="grid gap-10 lg:grid-cols-[250px_1fr]">
-      <FilterSidebar showCategory={!category} />
+      <FilterSidebar categories={category ? undefined : categories} />
       <div>
-        <ResultsToolbar total={total} showCategory={!category} />
+        <ResultsToolbar total={total} categories={category ? undefined : categories} />
         {items.length ? (
           <>
             <ProductGrid products={items} morph priorityCount={4} />
@@ -51,14 +53,18 @@ export async function CatalogueResults({ searchParams, category, basePath }: Cat
             ) : null}
           </>
         ) : (
-          <EmptyResults q={query.q} clearHref={query.q ? `${basePath}?q=${encodeURIComponent(query.q)}` : basePath} />
+          <EmptyResults
+            popular={categories}
+            q={query.q}
+            clearHref={query.q ? `${basePath}?q=${encodeURIComponent(query.q)}` : basePath}
+          />
         )}
       </div>
     </div>
   );
 }
 
-function EmptyResults({ q, clearHref }: { q?: string; clearHref: string }) {
+function EmptyResults({ popular, q, clearHref }: { popular: Category[]; q?: string; clearHref: string }) {
   return (
     <div className="rounded-lg border border-dashed border-line px-6 py-14 text-center">
       <h2 className="text-2xl">{q ? `No results for “${q}”` : "Nothing matches these filters"}</h2>
@@ -72,7 +78,7 @@ function EmptyResults({ q, clearHref }: { q?: string; clearHref: string }) {
         Clear filters
       </Link>
       <ul className="mt-8 flex flex-wrap justify-center gap-2">
-        {categories.slice(0, 6).map((c) => (
+        {popular.slice(0, 6).map((c) => (
           <li key={c.slug}>
             <Link
               href={`/c/${c.slug}`}

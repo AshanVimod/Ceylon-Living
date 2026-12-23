@@ -68,6 +68,12 @@ export const id = z
   .max(120)
   .regex(/^[A-Za-z0-9_-]+$/, "Invalid reference.");
 
+/** The address of a category. Whether it exists is checked when it is used. */
+export const categorySlug = z
+  .string({ error: "Choose a category." })
+  .max(80)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Choose a category.");
+
 /** Makes keys that may be undefined optional, so service callers can leave them out. */
 export type Loose<T> = { [K in keyof T as undefined extends T[K] ? K : never]?: T[K] } & {
   [K in keyof T as undefined extends T[K] ? never : K]: T[K];

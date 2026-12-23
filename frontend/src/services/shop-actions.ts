@@ -4,7 +4,7 @@ import * as marketplace from "@ceyliving/backend/marketplace";
 import { refresh, updateTag } from "next/cache";
 import type { ActionResult, ActionState } from "@/lib/action-result";
 import { id } from "@/lib/validation/common";
-import { productDecisionSchema, productSchema } from "@/lib/validation/product";
+import { itemEditSchema, productDecisionSchema, productSchema } from "@/lib/validation/product";
 import { payoutSchema, shopDecisionSchema, shopSchema } from "@/lib/validation/shop";
 import { formToObject, parseInput, requireActor, requireAdmin, runAction, UserError } from "./action-helpers";
 import { CATALOGUE_TAG } from "./catalogue";
@@ -36,21 +36,29 @@ export async function savePayoutAction(_: ActionState, form: FormData): Promise<
   });
 }
 
+function readPayload(form: FormData): unknown {
+  try {
+    return JSON.parse(String(form.get("payload") ?? ""));
+  } catch {
+    throw new UserError("The form couldn’t be read. Reload the page and try again.");
+  }
+}
+
 /** Saves a draft or submits the item. New shops wait for approval; others publish at once. */
 export async function saveProductAction(_: ActionState, form: FormData): Promise<ActionResult> {
   return runAction(async () => {
     const seller = await requireActor();
     const intent = form.get("intent") === "submit" ? "submit" : "draft";
-    let payload: unknown;
-    try {
-      payload = JSON.parse(String(form.get("payload") ?? ""));
-    } catch {
-      throw new UserError("The form couldn’t be read. Reload the page and try again.");
-    }
-    const input = parseInput(productSchema(intent), payload);
+    const input = parseInput(productSchema(intent), readPayload(form));
     const productId = form.get("productId") ? parseInput(id, form.get("productId")) : undefined;
-    const status = await marketplace.saveItem(seller.id, { productId, intent, input });
+    const status = await marketplace.saveItem(seller.id, {
+      productId,
+      version: productId && String(form.get("version") ?? ""),
+      intent,
+      input,
+    });
     updateTag(CATALOGUE_TAG);
+    refresh();
     const messages = {
       DRAFT: "Draft saved.",
       PENDING_REVIEW: "Submitted. We’ll review it shortly; you’ll get a notification.",
@@ -67,6 +75,19 @@ export async function archiveProductAction(_: ActionState, form: FormData): Prom
     await marketplace.archiveItem(seller.id, parseInput(id, form.get("productId")), restore);
     updateTag(CATALOGUE_TAG);
     return { ok: true, message: restore ? "Moved back to drafts." : "Archived." };
+  });
+}
+
+/** An admin corrects a seller's item. The seller gets the reason. */
+export async function editProductAction(_: ActionState, form: FormData): Promise<ActionResult> {
+  return runAction(async () => {
+    const admin = await requireAdmin();
+    const { productId, version, reason } = parseInput(itemEditSchema, formToObject(form));
+    const input = parseInput(productSchema("submit"), readPayload(form));
+    await marketplace.editItemAsAdmin(admin.id, { productId, version, reason, input });
+    updateTag(CATALOGUE_TAG);
+    refresh();
+    return { ok: true, message: "Saved. The seller has been told." };
   });
 }
 

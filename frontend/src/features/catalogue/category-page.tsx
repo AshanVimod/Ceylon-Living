@@ -6,16 +6,16 @@ import { Suspense } from "react";
 import { CatalogueResults, CatalogueSkeleton } from "./catalogue-results";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { Container } from "@/components/ui/section-heading";
-import { categories, getCategory } from "@/lib/categories";
 import { photoUrl } from "@/lib/format";
+import { getCategories, getCategory } from "@/services/categories";
 
-export function generateStaticParams() {
-  return categories.map((c) => ({ categorySlug: c.slug }));
+export async function generateStaticParams() {
+  return (await getCategories()).map((c) => ({ categorySlug: c.slug }));
 }
 
 export async function generateMetadata(props: PageProps<"/c/[categorySlug]">): Promise<Metadata> {
   const { categorySlug } = await props.params;
-  const category = getCategory(categorySlug);
+  const category = await getCategory(categorySlug);
   return category ? { title: category.name, description: category.blurb } : {};
 }
 
@@ -36,7 +36,7 @@ export default function CategoryPage(props: PageProps<"/c/[categorySlug]">) {
 
 async function CategoryContent(props: PageProps<"/c/[categorySlug]">) {
   const { categorySlug } = await props.params;
-  const category = getCategory(categorySlug);
+  const category = await getCategory(categorySlug);
   if (!category) notFound();
   const traditional = category.group === "TRADITIONAL";
 

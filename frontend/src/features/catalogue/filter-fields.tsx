@@ -4,7 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { MATERIAL_LABELS, MATERIALS, STYLE_LABELS, STYLES } from "@/lib/catalogue";
 import { PRICE_CHIPS } from "@/lib/config";
-import { categories } from "@/lib/categories";
+import type { Category } from "@/lib/types";
 
 // The catalogue filter controls. Filters live in the address so links can be shared.
 
@@ -166,7 +166,7 @@ function PriceInputs() {
   );
 }
 
-export function FilterFields({ showCategory }: { showCategory: boolean }) {
+export function FilterFields({ categories }: { categories?: Category[] }) {
   const { params, update } = useFilterParams();
   const list = (key: string) => (params.get(key) ?? "").split(",").filter(Boolean);
   const styles = list("style");
@@ -174,7 +174,7 @@ export function FilterFields({ showCategory }: { showCategory: boolean }) {
 
   return (
     <div>
-      {showCategory ? (
+      {categories ? (
         <FilterGroup title="Category">
           <select
             value={params.get("category") ?? ""}

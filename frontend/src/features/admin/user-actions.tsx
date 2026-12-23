@@ -84,18 +84,33 @@ export function ReportResolution({ reportId }: { reportId: string }) {
   );
 }
 
-/** Promote a customer to admin, with a reason for the audit log. */
+/** Give a customer admin access, with a reason for the audit log. */
 export function MakeAdminButton({ userId, name }: { userId: string; name: string }) {
   return (
     <ConfirmAction
       action={changeRoleAction}
       label="Make admin"
       title={`Give ${name} admin access?`}
-      description="Admins can approve shops, moderate content and restrict users. This can’t be undone from the admin panel, because admins can’t change another admin’s role."
+      description="Admins control the whole site: orders, payments, shops, items, people and settings. Another admin can take the access away again."
       fields={{ userId, role: "ADMIN" }}
       reason={{ label: "Reason" }}
       confirmLabel="Make admin"
       tone="secondary"
+    />
+  );
+}
+
+export function RemoveAdminButton({ userId, name }: { userId: string; name: string }) {
+  return (
+    <ConfirmAction
+      action={changeRoleAction}
+      label="Take away admin access"
+      title={`Take away ${name}’s admin access?`}
+      description="They are signed out everywhere at once and become a customer. They get your reason by email."
+      fields={{ userId, role: "CUSTOMER" }}
+      reason={{ label: "Reason (shown to the user)" }}
+      confirmLabel="Take away access"
+      tone="danger"
     />
   );
 }

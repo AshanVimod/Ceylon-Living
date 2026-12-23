@@ -3,13 +3,25 @@
 
 export * from "./applications";
 export * from "./catalogue";
+export { categoriesWithCounts, deleteCategory, listCategories, moveCategory, saveCategory } from "./categories";
+export type { Category } from "./categories";
 export { findPlacedOrder, limitOrders, placeOrder } from "./checkout";
 export * from "./community";
 export * from "./items";
 export { auditLogOf, listAuditLog, markNotificationsRead, notificationsOf } from "./messages";
 export * from "./moderation";
 export * from "./my-data";
-export { confirmDelivery, customerOrder, moveOrder, ordersOfCustomer, ordersOfShop } from "./orders";
+export {
+  canCancelPaid,
+  cancelPaidOrder,
+  confirmDelivery,
+  customerOrder,
+  findOrderForAdmin,
+  moveOrder,
+  ordersOfCustomer,
+  ordersOfShop,
+  searchOrders,
+} from "./orders";
 export * from "./payments";
 export * from "./payouts";
 export { findPhoto, savePhoto } from "./photos";

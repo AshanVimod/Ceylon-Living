@@ -47,15 +47,19 @@ export type Material = "wood" | "fabric" | "clay" | "resin" | "metal" | "natural
 const byPosition = { orderBy: { position: "asc" } } as const;
 export const withParts = {
   shop: { select: { slug: true, name: true } },
+  category: { select: { name: true } },
   images: byPosition,
   variants: byPosition,
   customization: byPosition,
 } satisfies Prisma.ProductInclude;
 
 export function toProduct(row: Prisma.ProductGetPayload<{ include: typeof withParts }>) {
-  const { shop, images, variants, customization, materials, publishedAt, ...item } = plain(row);
+  const { shop, category, categorySlug, images, variants, customization, materials, publishedAt, ...item } = plain(row);
   return {
     ...item,
+    /** Both are empty in a draft without a category. */
+    categorySlug: categorySlug ?? "",
+    categoryName: category?.name ?? "",
     shopSlug: shop.slug,
     publishedAt: publishedAt.slice(0, 10),
     materials: materials as Material[],

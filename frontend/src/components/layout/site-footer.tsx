@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { categories } from "@/lib/categories";
+import { getCategories } from "@/services/categories";
 import { LogoMark } from "./logo";
 
 const columns = [
@@ -32,7 +32,8 @@ const columns = [
   },
 ];
 
-export function SiteFooter() {
+export async function SiteFooter() {
+  const categories = await getCategories();
   return (
     <footer className="mt-24 bg-forest-deep text-paper">
       <div className="lacquer-band" aria-hidden="true" />

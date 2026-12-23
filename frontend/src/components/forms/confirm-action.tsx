@@ -18,6 +18,8 @@ interface ConfirmActionProps {
   /** Shows a required reason box. */
   reason?: { label: string; helper?: string };
   confirmLabel: string;
+  /** The button that closes the dialog without doing anything. */
+  closeLabel?: string;
   tone?: "primary" | "danger" | "secondary";
   extra?: React.ReactNode;
 }
@@ -73,7 +75,7 @@ export function ConfirmAction(props: ConfirmActionProps) {
                 onClick={() => ref.current?.close()}
                 className="inline-flex h-12 items-center rounded-full border border-ink/25 px-6 font-semibold hover:border-ink"
               >
-                Cancel
+                {props.closeLabel ?? "Cancel"}
               </button>
             }
           >

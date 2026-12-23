@@ -1,19 +1,31 @@
 "use client";
 
 import { useState } from "react";
-import { ActionForm } from "@/components/forms/action-form";
+import { ActionForm, FormTextArea } from "@/components/forms/action-form";
 import { MATERIAL_LABELS, MATERIALS, STYLE_LABELS, STYLES } from "@/lib/catalogue";
-import { categories } from "@/lib/categories";
-import { PRODUCT_LIMITS as L } from "@/lib/config";
-import type { Product } from "@/lib/types";
-import { saveProductAction } from "@/services/shop-actions";
+import { PRODUCT_LIMITS as L, TEXT_LIMITS } from "@/lib/config";
+import type { Category, Product } from "@/lib/types";
+import { editProductAction, saveProductAction } from "@/services/shop-actions";
 import { input, Labeled } from "./product-form-fields";
 import { type CustomRow, type ImageRow, type Row, rows, toInitial, type VariantRow } from "./product-form-model";
 import { CustomizationRows, PhotoRows, VariantRows } from "./product-form-rows";
 
+interface ProductFormProps {
+  categories: Category[];
+  product?: Product;
+  /** An admin corrects the item: it keeps its status, and the seller gets the reason. */
+  asAdmin?: boolean;
+}
+
 /** The item editor. It only collects the details; the service checks them. */
-export function ProductForm({ product }: { product?: Product }) {
+export function ProductForm({ categories, product, asAdmin = false }: ProductFormProps) {
   const [f, setF] = useState(() => toInitial(product));
+  // After saving, the page brings the saved item: the options start again from the stock it has now.
+  const [version, setVersion] = useState(product?.updatedAt);
+  if (product && product.updatedAt !== version) {
+    setVersion(product.updatedAt);
+    setF((s) => ({ ...s, variants: toInitial(product).variants }));
+  }
   const set = <K extends keyof typeof f>(key: K, value: (typeof f)[K]) => setF((s) => ({ ...s, [key]: value }));
   const toggle = <T,>(list: T[], item: T) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
 
@@ -37,25 +49,30 @@ export function ProductForm({ product }: { product?: Product }) {
 
   return (
     <ActionForm
-      action={saveProductAction}
-      submitLabel={product?.status === "ACTIVE" ? "Save and keep on sale" : "Submit for sale"}
+      action={asAdmin ? editProductAction : saveProductAction}
+      submitLabel={
+        asAdmin ? "Save changes" : product?.status === "ACTIVE" ? "Save and keep on sale" : "Submit for sale"
+      }
       pendingLabel="Saving…"
       submitName="intent"
       submitValue="submit"
       needsScript // the payload below is built from what the seller types, which needs the page to be ready
       extraButtons={
-        <button
-          type="submit"
-          name="intent"
-          value="draft"
-          className="inline-flex h-12 items-center rounded-full border border-ink/25 px-6 font-semibold hover:border-ink"
-        >
-          Save as draft
-        </button>
+        asAdmin ? null : (
+          <button
+            type="submit"
+            name="intent"
+            value="draft"
+            className="inline-flex h-12 items-center rounded-full border border-ink/25 px-6 font-semibold hover:border-ink"
+          >
+            Save as draft
+          </button>
+        )
       }
     >
       <input type="hidden" name="payload" value={payload} />
       {product ? <input type="hidden" name="productId" value={product.id} /> : null}
+      {product ? <input type="hidden" name="version" value={version} /> : null}
 
       <Labeled label="Title" name="title" required>
         <input
@@ -248,6 +265,16 @@ export function ProductForm({ product }: { product?: Product }) {
           ])
         }
       />
+
+      {asAdmin ? (
+        <FormTextArea
+          label="Reason (shown to the seller)"
+          name="reason"
+          required
+          maxLength={TEXT_LIMITS.reasonMax}
+          helper={`${TEXT_LIMITS.reasonMin}–${TEXT_LIMITS.reasonMax} characters. Recorded in the audit log.`}
+        />
+      ) : null}
     </ActionForm>
   );
 }

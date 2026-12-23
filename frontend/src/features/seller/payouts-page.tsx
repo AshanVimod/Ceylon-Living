@@ -27,8 +27,8 @@ async function Payouts() {
           </Link>
         </p>
         <p className="mt-2 text-sm text-ink-soft">
-          CeyLiving keeps {rateBps / 100}% of the item price. Delivery fees are passed to you in full. Earnings become
-          payable {PAYOUT_HOLD_DAYS} days after the customer receives the order and are paid weekly.
+          CeyLiving keeps {rateBps / 100}% of the item price of new orders. Delivery fees are passed to you in full.
+          Earnings become payable {PAYOUT_HOLD_DAYS} days after the customer receives the order and are paid weekly.
         </p>
       </section>
 

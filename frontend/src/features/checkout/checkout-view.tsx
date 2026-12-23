@@ -29,7 +29,7 @@ export function CheckoutView({ customer, buyNow }: { customer: CheckoutCustomer;
   const cart = buyNow ? (buyNowLine ? [buyNowLine] : []) : wholeCart;
   const hydrated = useHydrated();
   const lookup = useCatalogueLookup(cart.map((l) => l.productSlug));
-  const { groups, subtotalCents, shippingCents, totalCents } = summarizeCart(cart, lookup.products);
+  const { groups, subtotalCents, shippingCents, totalCents } = summarizeCart(cart, lookup.products, lookup.fees);
   const [invalid, setInvalid] = useState(false);
   // One key per visit to this page: a double click or a retry after a lost answer returns the same order.
   const [idempotencyKey] = useState(() => crypto.randomUUID());

@@ -5,7 +5,6 @@ import { EmptyState, PageTitle } from "@/components/layout/area-shell";
 import { FilterLinks } from "@/components/ui/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { lowestPriceCents } from "@/lib/catalogue";
-import { getCategory } from "@/lib/categories";
 import { formatDate, formatLkr, photoUrl } from "@/lib/format";
 import { requireRole } from "@/services/session";
 import { listProducts, listShops } from "@/services/shops";
@@ -13,7 +12,7 @@ import { ProductDecisions } from "./product-decisions";
 
 export const metadata = { title: "Items" };
 
-const FILTERS = ["PENDING_REVIEW", "ACTIVE", "REJECTED", "REMOVED"] as const;
+const FILTERS = ["PENDING_REVIEW", "ACTIVE", "REJECTED", "ARCHIVED", "REMOVED"] as const;
 
 async function Products({ searchParams }: { searchParams: PageProps<"/admin/products">["searchParams"] }) {
   await requireRole(["ADMIN"], "/admin/products");
@@ -62,7 +61,7 @@ async function Products({ searchParams }: { searchParams: PageProps<"/admin/prod
                         {shop.name}
                       </Link>
                     ) : null}
-                    {`, ${getCategory(p.categorySlug)?.name ?? "No category"}, ${p.variants.length ? formatLkr(lowestPriceCents(p)) : "no price"}, updated ${formatDate(p.updatedAt)}`}
+                    {`, ${p.categoryName || "No category"}, ${p.variants.length ? formatLkr(lowestPriceCents(p)) : "no price"}, updated ${formatDate(p.updatedAt)}`}
                   </p>
                   <p className="mt-2 line-clamp-3 max-w-prose text-[0.95rem]">{p.description}</p>
                   {p.rejectionReason ? <p className="mt-2 text-sm text-lacquer">Reason: {p.rejectionReason}</p> : null}

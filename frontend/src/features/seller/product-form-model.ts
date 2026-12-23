@@ -8,7 +8,15 @@ export interface Row<T> {
 }
 /** `id` is the photo id (an upload, or a photo the item already had). */
 export type ImageRow = { id: string; alt: string };
-export type VariantRow = { label: string; price: string; compareAt: string; stock: string };
+/** `sku` and `stockSeen` belong to a saved option: which one it was, and its stock when the form was opened. */
+export type VariantRow = {
+  label: string;
+  price: string;
+  compareAt: string;
+  stock: string;
+  sku?: string;
+  stockSeen?: number;
+};
 export type CustomRow = {
   label: string;
   kind: "TEXT" | "SELECT";
@@ -45,6 +53,8 @@ export function toInitial(p?: Product) {
         price: rupees(v.priceCents),
         compareAt: rupees(v.compareAtPriceCents),
         stock: String(v.stock),
+        sku: v.sku,
+        stockSeen: v.stock,
       })) ?? [{ label: "One size", price: "", compareAt: "", stock: "1" }],
     ),
     customization: rows<CustomRow>(

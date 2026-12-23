@@ -1,11 +1,8 @@
 import { z } from "zod";
 import { MATERIALS, STYLES } from "@/lib/catalogue";
-import { categories } from "@/lib/categories";
 import { PRODUCT_LIMITS as L, TEXT_LIMITS } from "@/lib/config";
-import { reason } from "./common";
+import { categorySlug, id, reason } from "./common";
 import { photoInput } from "./photo";
-
-const categorySlugs = categories.map((c) => c.slug) as [string, ...string[]];
 
 /** Rupees as typed ("1,250.50") to integer cents, within the allowed range. */
 const rupees = (label: string) =>
@@ -39,6 +36,9 @@ const variant = z.object({
     .int("Enter the stock as a whole number.")
     .min(0, "Stock can’t be negative.")
     .max(L.stockMax, `Stock can be at most ${L.stockMax}.`),
+  /** Which saved option this row was, and its stock when the form was opened. New rows have neither. */
+  sku: z.string().max(80).optional(),
+  stockSeen: z.number().int().min(0).optional(),
 });
 
 const customField = z.object({
@@ -87,9 +87,7 @@ export function productSchema(mode: "draft" | "submit") {
         .trim()
         .min(L.titleMin, `The title needs at least ${L.titleMin} characters.`)
         .max(L.titleMax, `The title can be at most ${L.titleMax} characters.`),
-      categorySlug: strict
-        ? z.enum(categorySlugs, { error: "Choose a category." })
-        : z.union([z.enum(categorySlugs), z.literal("")]),
+      categorySlug: strict ? categorySlug : z.union([categorySlug, z.literal("")]),
       subcategory: z.string().trim().max(60).default(""),
       description: z
         .string()
@@ -142,6 +140,13 @@ export function productSchema(mode: "draft" | "submit") {
       path: ["variants"],
     });
 }
+
+/** What comes with the item itself when an admin corrects it. */
+export const itemEditSchema = z.object({
+  productId: id,
+  version: z.iso.datetime(),
+  reason: reason(TEXT_LIMITS.reasonMin, TEXT_LIMITS.reasonMax),
+});
 
 export type ProductInput = z.infer<ReturnType<typeof productSchema>>;
 

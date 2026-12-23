@@ -64,11 +64,11 @@ export async function listAuditLog(limit = 500) {
 }
 
 /** What admins did to one person, shop, item or order. */
-export async function auditLogOf(targetId: string) {
-  return entries(targetId, 200);
+export async function auditLogOf(...targetIds: string[]) {
+  return entries({ in: targetIds }, 200);
 }
 
-async function entries(targetId: string | undefined, take: number) {
+async function entries(targetId: { in: string[] } | undefined, take: number) {
   const rows = await database().auditEntry.findMany({
     where: { targetId },
     orderBy: [{ createdAt: "desc" }, { id: "asc" }],

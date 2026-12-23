@@ -21,9 +21,11 @@ async function AdminShell({ children }: { children: React.ReactNode }) {
       items={[
         { href: "/admin", label: "Dashboard" },
         { href: "/admin/payments", label: "Payments", count: c.paymentsToCheck },
+        { href: "/admin/orders", label: "Orders" },
         { href: "/admin/applications", label: "Applications", count: c.pendingApplications },
         { href: "/admin/sellers", label: "Sellers" },
         { href: "/admin/products", label: "Items", count: c.pendingProducts },
+        { href: "/admin/categories", label: "Categories" },
         { href: "/admin/moderation", label: "Moderation", count: c.flaggedContent },
         { href: "/admin/reports", label: "Reports", count: c.openReports },
         { href: "/admin/users", label: "Users" },

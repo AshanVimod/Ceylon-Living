@@ -4,11 +4,11 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageTitle } from "@/components/layout/area-shell";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { getCategory } from "@/lib/categories";
 import { formatDate } from "@/lib/format";
 import { photoUrl } from "@/lib/photos";
 import { findUserById } from "@/services/accounts";
 import { findApplicationById } from "@/services/applications";
+import { getCategories } from "@/services/categories";
 import { requireRole } from "@/services/session";
 import { ApplicationDecisions } from "./application-decisions";
 
@@ -21,6 +21,7 @@ async function Application({ params }: { params: PageProps<"/admin/applications/
   if (!app) notFound();
   const applicant = await findUserById(app.userId);
   const decider = app.decidedById ? await findUserById(app.decidedById) : undefined;
+  const categories = await getCategories();
   const { address } = app;
   const rows: [string, React.ReactNode][] = [
     ["Account", `${applicant?.name ?? "Unknown"} (${applicant?.email ?? ""})`],
@@ -31,7 +32,7 @@ async function Application({ params }: { params: PageProps<"/admin/applications/
       ? [["Registration number", app.businessRegNo ?? "Not given"] as [string, React.ReactNode]]
       : []),
     ["Craft", app.craft],
-    ["Categories", app.categorySlugs.map((slug) => getCategory(slug)?.name ?? slug).join(", ")],
+    ["Categories", app.categorySlugs.map((slug) => categories.find((c) => c.slug === slug)?.name ?? slug).join(", ")],
     [
       "Shop address",
       address.line1

@@ -1,4 +1,3 @@
-import { categories } from "./categories";
 import { MS } from "./config";
 import type { Material, Photo, Product, ProductType, Style } from "./types";
 
@@ -112,13 +111,12 @@ function bayesianRating(p: CatalogueProduct): number {
 }
 
 export function matchesKeyword(p: CatalogueProduct, q: string): boolean {
-  const category = categories.find((c) => c.slug === p.categorySlug);
   const haystack = [
     p.title,
     p.description,
     p.materialNote,
     p.subcategory,
-    category?.name,
+    p.categoryName,
     p.shopName,
     ...p.tags,
     ...p.materials,
@@ -179,8 +177,14 @@ export function sortProducts(list: CatalogueProduct[], sort: SortValue): Catalog
   return [...list].sort(sorters[sort]);
 }
 
-/** Parses URL search params into a validated query; anything malformed is dropped rather than trusted. */
-export function parseProductQuery(params: Record<string, string | string[] | undefined>): ProductQuery {
+/**
+ * Parses URL search params into a validated query; anything malformed is dropped rather than trusted, and so is a
+ * category that isn't one of `categories`.
+ */
+export function parseProductQuery(
+  params: Record<string, string | string[] | undefined>,
+  categories: { slug: string }[],
+): ProductQuery {
   const one = (key: string) => {
     const v = params[key];
     return Array.isArray(v) ? v[0] : v;
@@ -218,5 +222,3 @@ export function parseProductQuery(params: Record<string, string | string[] | und
     limit: Math.min(int("limit") ?? 0, 200) || undefined,
   };
 }
-
-export { categories };

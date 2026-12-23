@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ActionForm, FormCheckbox, FormInput, FormSelect, FormTextArea } from "@/components/forms/action-form";
 import { DISTRICTS } from "@/lib/districts";
-import type { SellerApplication } from "@/lib/types";
+import type { Category, SellerApplication } from "@/lib/types";
 import { submitApplicationAction } from "@/services/application-actions";
 import { BusinessFields, CategoryFields, PhotoFields, Section } from "./application-fields";
 
@@ -12,10 +12,12 @@ import { BusinessFields, CategoryFields, PhotoFields, Section } from "./applicat
  * Every field is validated again on the server.
  */
 export function ApplicationForm({
+  categories,
   existing,
   defaultName,
   defaultPhone,
 }: {
+  categories: Category[];
   existing?: SellerApplication;
   defaultName?: string;
   defaultPhone?: string;
@@ -70,7 +72,7 @@ export function ApplicationForm({
             helper="For example: hand-turned lacquerware"
           />
         </div>
-        <CategoryFields initial={existing?.categorySlugs ?? []} />
+        <CategoryFields categories={categories} initial={existing?.categorySlugs ?? []} />
         <FormTextArea
           label="Your story"
           name="story"

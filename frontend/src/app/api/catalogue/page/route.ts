@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { parseProductQuery } from "@/lib/catalogue";
 import { PAGE_SIZE } from "@/lib/config";
 import { getPublicShop, publicProductsOfShop, queryCatalogue } from "@/services/catalogue";
+import { getCategories } from "@/services/categories";
 
 /** The next page of a listing, for "Load more". Only public items are returned. */
 export async function GET(request: NextRequest) {
@@ -12,6 +13,9 @@ export async function GET(request: NextRequest) {
     const { items, next } = await publicProductsOfShop(shop.slug, PAGE_SIZE, params.after);
     return Response.json({ items, next: next ?? null });
   }
-  const { items, next } = await queryCatalogue({ ...parseProductQuery(params), limit: PAGE_SIZE }, params.after);
+  const { items, next } = await queryCatalogue(
+    { ...parseProductQuery(params, await getCategories()), limit: PAGE_SIZE },
+    params.after,
+  );
   return Response.json({ items, next: next ?? null });
 }

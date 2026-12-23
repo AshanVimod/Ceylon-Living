@@ -274,6 +274,7 @@ enum PhotoPurpose {
   SHOP_LOGO
   SHOP_BANNER
   APPLICATION_PHOTO
+  CATEGORY_PHOTO
 }
 
 /// A photo someone added. Its id is what shops, items and applications store. Sample photos aren't here: they come
@@ -388,11 +389,35 @@ model PayoutAccount {
   @@map("payout_accounts")
 }
 
+enum CategoryGroup {
+  TRADITIONAL
+  MODERN
+}
+
+/// The categories of the site, in the order of the menus. The migration adds the first 12; admins change them.
+model Category {
+  /// Part of page addresses, so it never changes.
+  slug          String        @id
+  name          String        @unique
+  group         CategoryGroup
+  position      Int
+  blurb         String
+  subcategories String[]
+  photoId       String        @map("photo_id")
+  photoAlt      String        @map("photo_alt")
+  /// Shown only where we are sure of the term.
+  sinhala       String?
+
+  products Product[]
+
+  @@map("categories")
+}
+
 model Product {
   id              String        @id
   shopId          String        @map("shop_id")
-  /// A category of the website, or empty in a draft.
-  categorySlug    String        @map("category_slug")
+  /// Empty only in a draft.
+  categorySlug    String?       @map("category_slug")
   subcategory     String
   slug            String        @unique
   title           String
@@ -416,6 +441,7 @@ model Product {
   updatedAt       DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   shop          Shop                 @relation(fields: [shopId], references: [id], onDelete: Restrict)
+  category      Category?            @relation(fields: [categorySlug], references: [slug], onDelete: Restrict, onUpdate: Restrict)
   images        ProductImage[]
   variants      ProductVariant[]
   customization CustomizationField[]
@@ -425,6 +451,7 @@ model Product {
 
   @@index([shopId, status])
   @@index([status])
+  @@index([categorySlug])
   @@map("products")
 }
 
@@ -531,24 +558,26 @@ model Order {
 
 /// One shop's part of an order.
 model SellerOrder {
-  id               String            @id
-  orderId          String            @map("order_id")
-  shopId           String            @map("shop_id")
-  status           SellerOrderStatus
-  subtotalCents    Int               @map("subtotal_cents")
-  shippingCents    Int               @map("shipping_cents")
-  courierName      String?           @map("courier_name")
-  trackingRef      String?           @map("tracking_ref")
-  cancelReason     String?           @map("cancel_reason")
-  acceptedAt       DateTime?         @map("accepted_at") @db.Timestamptz(3)
-  dispatchedAt     DateTime?         @map("dispatched_at") @db.Timestamptz(3)
-  completedAt      DateTime?         @map("completed_at") @db.Timestamptz(3)
+  id                String            @id
+  orderId           String            @map("order_id")
+  shopId            String            @map("shop_id")
+  status            SellerOrderStatus
+  subtotalCents     Int               @map("subtotal_cents")
+  shippingCents     Int               @map("shipping_cents")
+  /// CeyLiving's share when the order was placed, in hundredths of a percent. Later changes don't touch it.
+  commissionRateBps Int               @map("commission_rate_bps")
+  courierName       String?           @map("courier_name")
+  trackingRef       String?           @map("tracking_ref")
+  cancelReason      String?           @map("cancel_reason")
+  acceptedAt        DateTime?         @map("accepted_at") @db.Timestamptz(3)
+  dispatchedAt      DateTime?         @map("dispatched_at") @db.Timestamptz(3)
+  completedAt       DateTime?         @map("completed_at") @db.Timestamptz(3)
   /// A paid order the maker hasn't accepted by then is cancelled.
-  acceptDeadlineAt DateTime?         @map("accept_deadline_at") @db.Timestamptz(3)
-  refundReference  String?           @map("refund_reference")
-  updatedAt        DateTime          @map("updated_at") @db.Timestamptz(3)
+  acceptDeadlineAt  DateTime?         @map("accept_deadline_at") @db.Timestamptz(3)
+  refundReference   String?           @map("refund_reference")
+  updatedAt         DateTime          @map("updated_at") @db.Timestamptz(3)
   /// The payout that includes this order. An order is paid out once.
-  payoutId         String?           @map("payout_id")
+  payoutId          String?           @map("payout_id")
 
   order  Order       @relation(fields: [orderId], references: [id], onDelete: Restrict)
   shop   Shop        @relation(fields: [shopId], references: [id], onDelete: Restrict)
@@ -821,9 +850,14 @@ model AuditEntry {
 
 /// What admins can change about the whole site. One row, made by the migration.
 model SiteSettings {
-  id             Int    @id @default(1)
+  id                    Int    @id @default(1)
   /// Where orders are sent, digits only with the country code. Empty turns ordering off.
-  whatsappNumber String @default("") @map("whatsapp_number")
+  whatsappNumber        String @default("") @map("whatsapp_number")
+  /// CeyLiving's share of the item price of new orders, in hundredths of a percent: 1000 is 10%.
+  commissionRateBps     Int    @default(1000) @map("commission_rate_bps")
+  /// One flat delivery fee per shop, free when the items of that shop cost at least this much.
+  shippingFeeCents      Int    @default(45000) @map("shipping_fee_cents")
+  freeShippingFromCents Int    @default(1500000) @map("free_shipping_from_cents")
 
   @@map("site_settings")
 }

@@ -6,6 +6,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { REAPPLY_WAIT_DAYS } from "@/lib/config";
 import { daysSince, formatDate } from "@/lib/format";
 import { applicationsOf } from "@/services/applications";
+import { getCategories } from "@/services/categories";
 import { requireUser } from "@/services/session";
 import { ApplicationForm } from "./application-form";
 
@@ -65,7 +66,12 @@ async function Apply() {
           {editing.adminNote}
         </p>
       ) : null}
-      <ApplicationForm existing={editing} defaultName={user.name} defaultPhone={user.phone} />
+      <ApplicationForm
+        categories={await getCategories()}
+        existing={editing}
+        defaultName={user.name}
+        defaultPhone={user.phone}
+      />
     </>
   );
 }

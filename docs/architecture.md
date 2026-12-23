@@ -51,7 +51,7 @@ Ceylon-Living/
 │   │   ├── marketplace/  shops, items, orders, payments, reviews, photos
 │   │   ├── security/     limits on attempts, "are you a person" check
 │   │   ├── email/        the emails and the list of emails to send
-│   │   ├── rules.ts      commission, delivery fee, time limits
+│   │   ├── rules.ts      time limits, and how fees are worked out
 │   │   ├── config.ts     every setting
 │   │   └── worker.ts     sends the emails, cancels unpaid orders, clears out old data
 │   └── docker-compose.yml  the database for this computer
@@ -95,7 +95,8 @@ Folders are inside `frontend/src/`, unless they start with `backend/`.
 | Custom requests and quotes                | `features/requests`                                          | `services/request*.ts`                                 |
 | Customer account pages                    | `features/account`                                           | `services/account*.ts`                                 |
 | Admin pages                               | `features/admin`                                             | `services/moderation*.ts`, `payment*`, `payout*`       |
-| WhatsApp number                           | the Settings page of the site, as an admin                   | `services/settings*.ts`                                |
+| WhatsApp number, commission, delivery fee | the Settings page of the site, as an admin                   | `services/settings*.ts`                                |
+| Categories                                | the Categories page of the site, as an admin                 | `services/categor*.ts`                                 |
 | Sign-in, sign-up, passwords               | `features/sign-in`                                           | `services/session*.ts`, `backend/src/accounts`         |
 | Two-step sign-in, passkeys                | `features/account`                                           | `services/security-actions.ts`, `backend/src/accounts` |
 | Emails                                    | `backend/src/email/templates.ts`                             | `backend/src/email`                                    |
@@ -105,24 +106,25 @@ Folders are inside `frontend/src/`, unless they start with `backend/`.
 | Header, footer, menus                     | `components/layout`                                          |                                                        |
 | Buttons, fields, dialogs, tables          | `components/forms`, `components/ui`                          |                                                        |
 | Colours, fonts                            | `app/globals.css`                                            |                                                        |
-| Commission, delivery fee, time limits     | `backend/src/rules.ts`                                       |                                                        |
-| Categories, districts                     | `lib/categories.ts`, `lib/districts.ts`                      |                                                        |
+| Time limits                               | `backend/src/rules.ts`                                       |                                                        |
+| Districts                                 | `lib/districts.ts`                                           |                                                        |
 | What a form accepts                       | `lib/validation`                                             |                                                        |
 | Sample people, shops and items            | `backend/prisma/sample`                                      |                                                        |
 
 In `services/`, `orders.ts` reads and `order-actions.ts` changes. The other pairs work the same way. They check the form
 and who sent it, then call the file of the same task in `backend/src/marketplace`, which holds the rules:
 
-| Task                             | In `backend/src/marketplace`                            |
-| -------------------------------- | ------------------------------------------------------- |
-| What visitors see                | `catalogue.ts`                                          |
-| Applying, shops, items, photos   | `applications.ts`, `shops.ts`, `items.ts`, `photos.ts`  |
-| Buying, payments, sending        | `checkout.ts`, `payments.ts`, `orders.ts`, `payouts.ts` |
-| Reviews, questions, reports      | `community.ts`, `moderation.ts`                         |
-| Custom requests                  | `requests.ts`                                           |
-| What happens without anyone      | `automatic.ts`                                          |
-| Notifications, record of changes | `messages.ts`                                           |
-| Download or delete an account    | `my-data.ts`                                            |
+| Task                              | In `backend/src/marketplace`                            |
+| --------------------------------- | ------------------------------------------------------- |
+| What visitors see                 | `catalogue.ts`                                          |
+| Applying, shops, items, photos    | `applications.ts`, `shops.ts`, `items.ts`, `photos.ts`  |
+| Fees, WhatsApp number, categories | `settings.ts`, `categories.ts`                          |
+| Buying, payments, sending         | `checkout.ts`, `payments.ts`, `orders.ts`, `payouts.ts` |
+| Reviews, questions, reports       | `community.ts`, `moderation.ts`                         |
+| Custom requests                   | `requests.ts`                                           |
+| What happens without anyone       | `automatic.ts`                                          |
+| Notifications, record of changes  | `messages.ts`                                           |
+| Download or delete an account     | `my-data.ts`                                            |
 
 ## Adding a page
 
@@ -137,7 +139,7 @@ and who sent it, then call the file of the same task in `backend/src/marketplace
 2. **Pages stay small.** A file in `app/` only names the address and shows a feature.
 3. **Only `services/` touches data.** Nothing else may use `backend/`, except `lib/config.ts` for the shared rules.
 4. **Shared code never uses a feature.** `components/`, `services/` and `lib/` stay independent.
-5. **Settings are not hard-coded.** The admin's WhatsApp number, for example, is read through a service.
+5. **Settings are not hard-coded.** The WhatsApp number, the fees and the categories, for example, are read through a service.
 
 ESLint blocks code that breaks rule 3 or 4. Rules 1, 2 and 5 are checked in review.
 
@@ -169,17 +171,30 @@ The worker does the rest every few minutes (`automatic.ts`):
 
 ## Who may do what
 
-| Person   | May                                                                                                    |
-| -------- | ------------------------------------------------------------------------------------------------------ |
-| Visitor  | Look around, and order on WhatsApp.                                                                    |
-| Customer | Also follow orders, review what arrived, ask questions, and apply to open a shop.                      |
-| Seller   | Manage only their own shop, items and orders.                                                          |
-| Admin    | Decide on applications, items and reports; suspend shops and people; confirm payments; record payouts. |
+| Person   | May                                                                               |
+| -------- | --------------------------------------------------------------------------------- |
+| Visitor  | Look around, and order on WhatsApp.                                               |
+| Customer | Also follow orders, review what arrived, ask questions, and apply to open a shop. |
+| Seller   | Manage only their own shop, items and orders.                                     |
+| Admin    | Control the site: see the next part.                                              |
 
 A person becomes a seller only when an admin approves the application. The new shop goes live after its profile, first
 item and payout account are filled in, and its first items wait for an admin too. The tests in
 `backend/src/marketplace` check this from application to delivery, and `services/permissions.test.ts` checks who may do
 what.
+
+### What an admin controls
+
+- **Money:** confirm payments, send refunds, record payouts, and set the commission and delivery fee. An order keeps the
+  commission and fee it was placed with.
+- **Orders:** find any order, and cancel a shop's part of it until the maker is paid out. The refund then waits on the
+  Payments page.
+- **Shops and items:** decide on applications, suspend shops, approve, correct or remove items.
+- **Categories:** add, change, order and delete them. The items of a deleted category move to another one first. The
+  address of a category never changes.
+- **People:** mute, ban, give admin access and take it away. There is always at least one admin left.
+
+Every one of these is written to the audit log, which nobody can change.
 
 ## Accounts
 

@@ -4,6 +4,7 @@ import type { BusinessType } from "../database/generated/client";
 import { UserError } from "../errors";
 import { MS, REAPPLY_WAIT_DAYS } from "../rules";
 import { limitUse } from "../security/attempts";
+import { assertCategories } from "./categories";
 import { assertChanged, isDuplicate } from "./flow";
 import { audit, notify, notifyAdmins } from "./messages";
 import { assertPhotosUsable } from "./photos";
@@ -54,6 +55,7 @@ export async function submitApplication(userId: string, { address, ...input }: A
       const waitFrom = Date.now() - REAPPLY_WAIT_DAYS * MS.day;
       if (!open && mine.some((a) => a.status === "REJECTED" && a.decidedAt && a.decidedAt.getTime() > waitFrom))
         throw new UserError(`You can apply again ${REAPPLY_WAIT_DAYS} days after the last decision.`);
+      await assertCategories(tx, input.categorySlugs, "categorySlugs");
       await assertPhotosUsable(tx, userId, "APPLICATION_PHOTO", input.workPhotoIds, open?.workPhotoIds);
 
       const data = {

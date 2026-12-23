@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { EmptyState, PageTitle } from "@/components/layout/area-shell";
 import { DataTable, Td } from "@/components/ui/data-table";
@@ -18,6 +19,14 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
+function OrderLink({ order }: { order: { id: string; orderNumber: string } }) {
+  return (
+    <Link href={`/admin/orders/${order.id}`} className="font-semibold underline-offset-4 hover:underline">
+      {order.orderNumber}
+    </Link>
+  );
+}
+
 async function Payments() {
   await requireRole(["ADMIN"], "/admin/payments");
   const { waiting, toRefund, confirmed } = await paymentsOverview();
@@ -29,7 +38,7 @@ async function Payments() {
             {waiting.map(({ order, items, isLate }) => (
               <tr key={order.id}>
                 <Td>
-                  <span className="font-semibold">{order.orderNumber}</span>
+                  <OrderLink order={order} />
                   <span className="block text-sm text-ink-soft">{items}</span>
                 </Td>
                 <Td>
@@ -65,7 +74,7 @@ async function Payments() {
             {toRefund.map(({ so, order, shopName }) => (
               <tr key={so.id}>
                 <Td>
-                  <span className="font-semibold">{order.orderNumber}</span>
+                  <OrderLink order={order} />
                   <span className="block text-sm text-ink-soft">{shopName}</span>
                 </Td>
                 <Td>{so.cancelReason ?? "No reason given"}</Td>
@@ -81,7 +90,7 @@ async function Payments() {
             ))}
           </DataTable>
         ) : (
-          <EmptyState title="Nothing to refund" text="Paid orders that a maker cancelled appear here." />
+          <EmptyState title="Nothing to refund" text="Paid orders that a maker or an admin cancelled appear here." />
         )}
       </Section>
 
@@ -93,7 +102,9 @@ async function Payments() {
           >
             {confirmed.map((order) => (
               <tr key={order.id}>
-                <Td className="font-semibold">{order.orderNumber}</Td>
+                <Td>
+                  <OrderLink order={order} />
+                </Td>
                 <Td className="tabular-nums">{formatLkr(order.totalCents)}</Td>
                 <Td>{order.paymentReference}</Td>
                 <Td>{formatDate(order.paidAt!)}</Td>

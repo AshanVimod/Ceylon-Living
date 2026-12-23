@@ -9,7 +9,7 @@ import { auditLogOf } from "@/services/audit";
 import { activityOf } from "@/services/moderation";
 import { requireRole } from "@/services/session";
 import { listShops } from "@/services/shops";
-import { MakeAdminButton, UserRestrictionActions } from "./user-actions";
+import { MakeAdminButton, RemoveAdminButton, UserRestrictionActions } from "./user-actions";
 
 export const metadata = { title: "User" };
 
@@ -22,7 +22,6 @@ async function UserDetail({ params }: { params: PageProps<"/admin/users/[id]">["
   const history = await auditLogOf(user.id);
   const shop = (await listShops()).find((s) => s.ownerId === user.id);
   const userNames = new Map((await listUsers()).map((u) => [u.id, u.name]));
-  const protectedUser = user.role === "ADMIN" || user.id === admin.id;
   return (
     <>
       <p className="mb-3">
@@ -69,8 +68,10 @@ async function UserDetail({ params }: { params: PageProps<"/admin/users/[id]">["
       {user.deletedAt ? (
         <p className="mb-4 rounded-md bg-sage px-4 py-3">This account was deleted on {formatDate(user.deletedAt)}.</p>
       ) : null}
-      {protectedUser ? (
-        <p className="text-ink-soft">Admins can’t mute, ban or change the role of another admin or themselves.</p>
+      {user.id === admin.id ? (
+        <p className="text-ink-soft">This is you. Only another admin can take away your admin access.</p>
+      ) : user.role === "ADMIN" ? (
+        <RemoveAdminButton userId={user.id} name={user.name} />
       ) : user.deletedAt ? null : (
         <div className="flex flex-wrap items-start gap-2">
           <UserRestrictionActions userId={user.id} name={user.name} restriction={user.postingRestriction} />

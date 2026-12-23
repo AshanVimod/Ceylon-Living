@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FEE_LIMITS } from "../config";
 
 /** Any country's number. "077 123 4567" becomes 94771234567; an empty one turns ordering off. */
 export const whatsappNumber = z
@@ -16,3 +17,21 @@ export const whatsappNumber = z
   );
 
 export const settingsSchema = z.object({ whatsappNumber });
+
+/** A number as typed, such as "12.5" or "1,500", kept as whole hundredths. */
+const hundredths = (label: string, max: number, unit: string) =>
+  z
+    .string({ error: `Enter ${label}.` })
+    .transform((s) => s.replace(/[,\s]/g, ""))
+    .refine(
+      (s) => /^\d{1,9}(\.\d{1,2})?$/.test(s) && Math.round(Number(s) * 100) <= max,
+      `Enter ${label} from 0 to ${(max / 100).toLocaleString("en-LK")}${unit}.`,
+    )
+    .transform((s) => Math.round(Number(s) * 100));
+
+/** The commission in percent, the delivery amounts in rupees. */
+export const feesSchema = z.object({
+  commissionRateBps: hundredths("the commission", FEE_LIMITS.commissionRateBps, "%"),
+  shippingFeeCents: hundredths("the delivery fee", FEE_LIMITS.shippingFeeCents, " rupees"),
+  freeShippingFromCents: hundredths("the amount", FEE_LIMITS.freeShippingFromCents, " rupees"),
+});

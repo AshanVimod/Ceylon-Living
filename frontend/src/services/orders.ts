@@ -3,7 +3,14 @@ import * as marketplace from "@ceyliving/backend/marketplace";
 import { orderMessage, whatsappLink } from "@/lib/whatsapp";
 import { getWhatsAppNumber } from "./settings";
 
-export { customerOrder, ordersOfCustomer, ordersOfShop } from "@ceyliving/backend/marketplace";
+export {
+  canCancelPaid,
+  customerOrder,
+  findOrderForAdmin,
+  ordersOfCustomer,
+  ordersOfShop,
+  searchOrders,
+} from "@ceyliving/backend/marketplace";
 
 /** An order by its private id, with the WhatsApp link that sends it. No link when ordering is turned off or paid. */
 export async function findPlacedOrder(orderId: string) {

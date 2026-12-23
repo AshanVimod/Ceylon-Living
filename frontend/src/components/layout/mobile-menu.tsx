@@ -2,14 +2,22 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { categories } from "@/lib/categories";
+import type { Category } from "@/lib/types";
 import { CloseIcon, MenuIcon } from "@/components/ui/icons";
 import { LogoMark } from "./logo";
 import { NAV_LINKS } from "./nav-links";
 
 /** `account` holds the server-rendered Login/Sign Up or account entries, so the drawer matches the session. */
 /** `sellLink` is chosen per role on the server (Open a shop, My shop application, Post an item, or nothing). */
-export function MobileMenu({ account, sellLink }: { account?: React.ReactNode; sellLink?: React.ReactNode }) {
+export function MobileMenu({
+  categories,
+  account,
+  sellLink,
+}: {
+  categories: Category[];
+  account?: React.ReactNode;
+  sellLink?: React.ReactNode;
+}) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);

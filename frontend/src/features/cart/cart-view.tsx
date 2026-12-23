@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { summarizeCart } from "@/lib/cart-summary";
-import { FREE_SHIPPING_THRESHOLD_CENTS, MAX_CART_QUANTITY } from "@/lib/config";
+import { MAX_CART_QUANTITY } from "@/lib/config";
 import { formatLkr, photoUrl } from "@/lib/format";
 import { removeLine, selectCart, setQuantity, useStore } from "@/services/cart";
 import { useCatalogueLookup } from "@/services/use-catalogue-lookup";
@@ -19,7 +19,11 @@ export function CartView() {
   const cart = useStore(selectCart);
   const hydrated = useHydrated();
   const lookup = useCatalogueLookup(cart.map((l) => l.productSlug));
-  const { groups, subtotalCents, shippingCents, totalCents, unavailable } = summarizeCart(cart, lookup.products);
+  const { groups, subtotalCents, shippingCents, totalCents, unavailable } = summarizeCart(
+    cart,
+    lookup.products,
+    lookup.fees,
+  );
 
   if (!hydrated || !lookup.ready) {
     return (
@@ -78,7 +82,7 @@ export function CartView() {
     <div className="grid gap-10 lg:grid-cols-[1fr_360px] lg:items-start">
       <div className="space-y-8">
         {groups.map((g) => {
-          const toFree = FREE_SHIPPING_THRESHOLD_CENTS - g.subtotalCents;
+          const toFree = (lookup.fees?.freeShippingFromCents ?? 0) - g.subtotalCents;
           return (
             <section
               key={g.shop.slug}

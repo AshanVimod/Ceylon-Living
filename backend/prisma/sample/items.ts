@@ -8,7 +8,10 @@ export interface SampleReview {
   date: string;
 }
 
-export type SampleItem = Omit<Product, "id" | "shopId" | "status" | "rejectionReason" | "createdAt" | "updatedAt"> & {
+export type SampleItem = Omit<
+  Product,
+  "id" | "shopId" | "categoryName" | "status" | "rejectionReason" | "createdAt" | "updatedAt"
+> & {
   reviews: SampleReview[];
 };
 

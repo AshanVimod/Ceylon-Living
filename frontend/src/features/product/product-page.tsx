@@ -17,8 +17,6 @@ import { ProductQuestions, ProductQuestionsSkeleton } from "@/features/questions
 import { ProductReviewSlot } from "@/features/reviews/product-review-slot";
 import { ProductReviews, ProductReviewsStatic } from "@/features/reviews/product-reviews";
 import { lowestPriceCents } from "@/lib/catalogue";
-import { FREE_SHIPPING_THRESHOLD_CENTS, SHIPPING_FEE_PER_SHOP_CENTS } from "@/lib/config";
-import { getCategory } from "@/lib/categories";
 import { formatLkr, photoUrl } from "@/lib/format";
 import {
   getPublicProduct,
@@ -28,7 +26,7 @@ import {
   relatedProducts,
   staticSlugParams,
 } from "@/services/catalogue";
-import { getWhatsAppNumber } from "@/services/settings";
+import { getFees, getWhatsAppNumber } from "@/services/settings";
 
 export async function generateStaticParams() {
   return staticSlugParams("productSlug", await publicProductSlugs());
@@ -93,7 +91,7 @@ async function ProductContent({ params }: { params: PageProps<"/p/[productSlug]"
   const product = await getPublicProduct(productSlug);
   const shop = product ? await getPublicShop(product.shopSlug) : undefined;
   if (!product || !shop) notFound();
-  const category = getCategory(product.categorySlug)!;
+  const fees = await getFees();
   const rating = product.rating;
   const reviews = await publicReviewsOfProduct(product.id);
   const related = await relatedProducts(product);
@@ -103,7 +101,7 @@ async function ProductContent({ params }: { params: PageProps<"/p/[productSlug]"
       <Breadcrumbs
         items={[
           { href: "/", label: "Home" },
-          { href: `/c/${category.slug}`, label: category.name },
+          { href: `/c/${product.categorySlug}`, label: product.categoryName },
           { label: product.title },
         ]}
       />
@@ -139,8 +137,8 @@ async function ProductContent({ params }: { params: PageProps<"/p/[productSlug]"
             <li className="flex gap-3">
               <TruckIcon size={20} className="mt-0.5 shrink-0 text-forest" />
               <span>
-                Delivery {formatLkr(SHIPPING_FEE_PER_SHOP_CENTS)} from this shop, free on orders over{" "}
-                {formatLkr(FREE_SHIPPING_THRESHOLD_CENTS)}. {shop.dispatchDays}.
+                Delivery {formatLkr(fees.shippingFeeCents)} from this shop, free on orders over{" "}
+                {formatLkr(fees.freeShippingFromCents)}. {shop.dispatchDays}.
               </span>
             </li>
             {product.type === "MADE_TO_ORDER" ? (

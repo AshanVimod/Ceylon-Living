@@ -12,13 +12,14 @@ import {
   restrictUserAction,
 } from "./moderation-actions";
 import { transitionOrderAction } from "./order-actions";
-import { cancelUnpaidAction, paymentReceivedAction, refundSentAction } from "./payment-actions";
+import { deleteCategoryAction, saveCategoryAction } from "./category-actions";
+import { cancelPaidAction, cancelUnpaidAction, paymentReceivedAction, refundSentAction } from "./payment-actions";
 import { generatePayoutsAction, markPayoutPaidAction } from "./payout-actions";
 import { uploadPhotoAction } from "./photo-actions";
 import { photoResponse } from "./photos";
-import { saveWhatsAppNumberAction } from "./settings-actions";
+import { saveFeesAction, saveWhatsAppNumberAction } from "./settings-actions";
 import type { SessionUser } from "./session";
-import { archiveProductAction, decideProductAction, decideShopAction } from "./shop-actions";
+import { archiveProductAction, decideProductAction, decideShopAction, editProductAction } from "./shop-actions";
 
 // Who may do what. The backend is replaced by functions that only remember their calls: a refused action must never
 // reach it. What the backend then does is tested in backend/src/marketplace.
@@ -49,6 +50,29 @@ const run = (action: Action, values: Record<string, string | File>) => {
   return action(null, form);
 };
 const reason = "A clear reason for the record";
+const fees = { commissionRateBps: "12.5", shippingFeeCents: "450", freeShippingFromCents: "15000" };
+const category = {
+  slug: "home-decor",
+  name: "Candles & Soap",
+  group: "MODERN",
+  blurb: "Hand-poured candles and natural soap.",
+  subcategories: "Candles, Soap",
+  "photo.id": "1541961017774-22349e4a1262",
+  "photo.alt": "A row of candles",
+};
+const itemEdit = {
+  productId: "p",
+  version: "2026-01-01T00:00:00.000Z",
+  reason,
+  payload: JSON.stringify({
+    title: "Carved bowl",
+    categorySlug: "wood-carvings",
+    description: "A small bowl, carved by hand from local wood and finished with natural oil.",
+    type: "READY_TO_SHIP",
+    images: [{ id: "1541961017774-22349e4a1262", alt: "A carved bowl" }],
+    variants: [{ label: "Standard", price: "2500", stock: "3" }],
+  }),
+};
 
 beforeEach(() => {
   viewer = null;
@@ -63,15 +87,21 @@ describe("only admins", () => {
     ["suspend shops", decideShopAction, { shopId: "s", decision: "suspend", reason }],
     ["confirm payments", paymentReceivedAction, { orderId: "o", reference: "TRF-1" }],
     ["cancel unpaid orders", cancelUnpaidAction, { orderId: "o", reason }],
+    ["cancel paid orders", cancelPaidAction, { sellerOrderId: "o", reason }],
     ["record refunds", refundSentAction, { sellerOrderId: "o", reference: "TRF-1" }],
     ["make payouts", generatePayoutsAction, {}],
     ["mark payouts paid", markPayoutPaidAction, { payoutId: "p", reference: "TRF-1" }],
     ["change the WhatsApp number", saveWhatsAppNumberAction, { whatsappNumber: "0771234567" }],
+    ["change the fees", saveFeesAction, fees],
+    ["save categories", saveCategoryAction, category],
+    ["delete categories", deleteCategoryAction, { slug: "wood-carvings", moveTo: "home-decor" }],
+    ["correct items", editProductAction, itemEdit],
     ["moderate posts", moderateAction, { targetType: "REVIEW", targetId: "r", action: "hide", reason }],
     ["reply as the team", officialReplyAction, { targetType: "REVIEW", targetId: "r", body: "Thank you" }],
     ["close reports", resolveReportAction, { reportId: "r", status: "DISMISSED", reason }],
     ["restrict people", restrictUserAction, { userId: "u", action: "ban", reason }],
     ["make admins", changeRoleAction, { userId: "u", role: "ADMIN", reason }],
+    ["take admin access away", changeRoleAction, { userId: "u", role: "CUSTOMER", reason }],
   ])("%s", async (_, action, values) => {
     for (viewer of [null, person("CUSTOMER"), person("SELLER"), person("ADMIN", { needsTwoStep: true })])
       expect(await run(action, values)).toMatchObject({ ok: false });
@@ -121,9 +151,16 @@ describe("photos", () => {
   const upload = (purpose: string) =>
     run((_, form) => uploadPhotoAction(form), { purpose, photo: new File(["x"], "photo.jpg") });
 
+  it("are added by admins for a category or an item, never for a shop or an application", async () => {
+    viewer = person("ADMIN");
+    for (const purpose of ["CATEGORY_PHOTO", "PRODUCT_IMAGE"]) expect((await upload(purpose)).ok).toBe(true);
+    for (const purpose of ["SHOP_LOGO", "SHOP_BANNER", "APPLICATION_PHOTO"])
+      expect((await upload(purpose)).ok).toBe(false);
+  });
+
   it("are added by sellers for their shop, and by customers for an application", async () => {
     viewer = person("CUSTOMER");
-    for (const purpose of ["PRODUCT_IMAGE", "SHOP_LOGO", "SHOP_BANNER", "SOMETHING"])
+    for (const purpose of ["PRODUCT_IMAGE", "SHOP_LOGO", "SHOP_BANNER", "CATEGORY_PHOTO", "SOMETHING"])
       expect((await upload(purpose)).ok).toBe(false);
     expect(backendCalls()).toBe(0);
     expect((await upload("APPLICATION_PHOTO")).ok).toBe(true);

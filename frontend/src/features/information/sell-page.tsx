@@ -3,15 +3,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { CheckIcon } from "@/components/ui/icons";
 import { Container } from "@/components/ui/section-heading";
-import { COMMISSION_RATE_BPS, SHIPPING_FEE_PER_SHOP_CENTS } from "@/lib/config";
 import { formatLkr, photoUrl } from "@/lib/format";
+import { getFees } from "@/services/settings";
 
 export const metadata: Metadata = {
   title: "Open a shop",
   description: "Open a shop on CeyLiving and sell your handmade work to customers across Sri Lanka.",
 };
-
-const commissionPercent = COMMISSION_RATE_BPS / 100;
 
 const steps = [
   {
@@ -43,7 +41,8 @@ const notAllowed = [
   "Weapons or unsafe items",
 ];
 
-export default function SellPage() {
+export default async function SellPage() {
+  const fees = await getFees();
   return (
     <>
       <section className="overflow-hidden">
@@ -51,8 +50,8 @@ export default function SellPage() {
           <div>
             <h1 className="text-[2.5rem] leading-[1.06] sm:text-[3.6rem]">Your work, your shop, your price</h1>
             <p className="mt-5 max-w-xl text-lg text-ink-soft">
-              Open a shop on CeyLiving and reach customers across Sri Lanka. No monthly fee: we take {commissionPercent}
-              % when you make a sale, and nothing when you don’t.
+              Open a shop on CeyLiving and reach customers across Sri Lanka. No monthly fee: we take{" "}
+              {fees.commissionRateBps / 100}% when you make a sale, and nothing when you don’t.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
@@ -107,11 +106,11 @@ export default function SellPage() {
           </div>
           <dl className="divide-y divide-line rounded-lg bg-paper-raised">
             {[
-              ["Commission", `${commissionPercent}% of the item price, taken only when you sell`],
+              ["Commission", `${fees.commissionRateBps / 100}% of the item price, taken only when you sell`],
               ["Payment fees", "Included in the commission"],
               [
                 "Delivery",
-                `Customers pay a flat ${formatLkr(SHIPPING_FEE_PER_SHOP_CENTS)} per order to your shop, passed on to you`,
+                `Customers pay a flat ${formatLkr(fees.shippingFeeCents)} per order to your shop, passed on to you`,
               ],
               ["Payouts", "Weekly, to your bank account, 7 days after the customer receives the order"],
             ].map(([term, desc]) => (

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { getCategories } from "@/services/categories";
 import { CategoriesMenu } from "./categories-menu";
 import { HeaderActions } from "./header-actions";
 import { HeaderAuth, MobileAccountLinks } from "./header-auth";
@@ -15,12 +16,14 @@ const sellLinkClass =
 const mobileSellLinkClass =
   "flex h-12 items-center justify-center rounded-full border border-forest font-semibold text-forest hover:bg-forest hover:text-paper";
 
-export function SiteHeader() {
+export async function SiteHeader() {
+  const categories = await getCategories();
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper/95 backdrop-blur-sm supports-[backdrop-filter]:bg-paper/85">
       <div className="mx-auto flex max-w-[1320px] items-center gap-3 px-4 pt-2 pb-2 sm:px-6 lg:gap-8 lg:pt-3 lg:pb-1">
         <div className="-ml-2 lg:hidden">
           <MobileMenu
+            categories={categories}
             account={
               <Suspense fallback={null}>
                 <MobileAccountLinks />
@@ -52,7 +55,7 @@ export function SiteHeader() {
         aria-label="Main"
         className="mx-auto hidden max-w-[1320px] items-center gap-7 px-6 pb-1.5 text-[0.95rem] lg:flex"
       >
-        <CategoriesMenu />
+        <CategoriesMenu categories={categories} />
         {NAV_LINKS.map((l) => (
           <Link key={l.href} href={l.href} className="rounded-sm py-2 text-ink-soft transition-colors hover:text-ink">
             {l.label}

@@ -8,7 +8,7 @@ import { Rating } from "@/features/product/rating";
 import { BadgeCheckIcon, ClockIcon, PinIcon, ReturnIcon, TruckIcon } from "@/components/ui/icons";
 import { Container } from "@/components/ui/section-heading";
 import { ReviewList } from "@/features/reviews/review-list";
-import { PAGE_SIZE, SHIPPING_FEE_PER_SHOP_CENTS } from "@/lib/config";
+import { PAGE_SIZE } from "@/lib/config";
 import { formatLkr, photoUrl } from "@/lib/format";
 import {
   getPublicShop,
@@ -18,6 +18,7 @@ import {
   publicShops,
   staticSlugParams,
 } from "@/services/catalogue";
+import { getFees } from "@/services/settings";
 
 /** Shown under "What customers say". */
 const LATEST_REVIEWS = 6;
@@ -101,6 +102,7 @@ async function ShopContent({
   const reviews = latest.map((r) => r.review);
   const productTitles = new Map(latest.map((r) => [r.review.productId, r.productTitle]));
 
+  const fees = await getFees();
   return (
     <>
       <div className="relative h-[220px] bg-sage sm:h-[320px]">
@@ -161,7 +163,7 @@ async function ShopContent({
               </li>
               <li className="flex gap-3">
                 <TruckIcon size={19} className="mt-0.5 shrink-0 text-forest" /> Delivery{" "}
-                {formatLkr(SHIPPING_FEE_PER_SHOP_CENTS)} per order
+                {formatLkr(fees.shippingFeeCents)} per order
               </li>
               <li className="flex gap-3">
                 <ReturnIcon size={19} className="mt-0.5 shrink-0 text-forest" /> {shop.returnPolicy}

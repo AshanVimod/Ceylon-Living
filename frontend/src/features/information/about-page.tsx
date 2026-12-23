@@ -2,15 +2,15 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Container } from "@/components/ui/section-heading";
-import { COMMISSION_RATE_BPS } from "@/lib/config";
 import { photoUrl } from "@/lib/format";
+import { getFees } from "@/services/settings";
 
 export const metadata: Metadata = {
   title: "About us",
   description: "Why CeyLiving exists and how we choose the makers who sell here.",
 };
 
-const principles = [
+const principlesFor = (commissionRateBps: number) => [
   {
     title: "Made by the seller",
     text: "Every shop belongs to the person or workshop that makes the work. No resellers, no factory stock.",
@@ -25,11 +25,12 @@ const principles = [
   },
   {
     title: "Fair to makers",
-    text: `Makers set their own prices and keep ${100 - COMMISSION_RATE_BPS / 100}% of each sale. Payouts go to their bank account every week.`,
+    text: `Makers set their own prices and keep ${100 - commissionRateBps / 100}% of each sale. Payouts go to their bank account every week.`,
   },
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const principles = principlesFor((await getFees()).commissionRateBps);
   return (
     <>
       <Container className="grid items-center gap-10 pt-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16">

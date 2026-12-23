@@ -1,9 +1,10 @@
 import { database, newId, transaction, type Tx } from "../database/client";
-import type { ProductStatus, ProductType, Style } from "../database/generated/client";
+import type { Prisma, ProductStatus, ProductType, Style } from "../database/generated/client";
 import { UserError } from "../errors";
 import { APPROVED_ITEMS_FOR_AUTOPUBLISH } from "../rules";
 import { assertChanged, assertMove, isDuplicate, type Flow } from "./flow";
 import { audit, notify, notifyAdmins } from "./messages";
+import { assertCategories } from "./categories";
 import { assertPhotosUsable } from "./photos";
 import { toProduct, withParts, type Product, type Shop } from "./rows";
 import { activateIfReady, ownShop, uniqueSlug } from "./shops";
@@ -46,6 +47,11 @@ export async function approvedCount({ id }: Pick<Shop, "id">, db: Tx = database(
   return db.product.count({ where: { shopId: id, status: "ACTIVE" } });
 }
 
+/** Which version of the item the form showed: its `updatedAt`. Left out, the item is saved whatever happened since. */
+interface Version {
+  version?: string;
+}
+
 export interface ItemInput {
   title: string;
   categorySlug: string;
@@ -62,7 +68,8 @@ export interface ItemInput {
   isHeritage: boolean;
   isEcoFriendly: boolean;
   images: { id: string; alt: string }[];
-  variants: { label: string; price: number; compareAt?: number; stock: number }[];
+  /** `stockSeen` is the stock the form was opened with. Orders placed since then are taken off the new stock. */
+  variants: { sku?: string; label: string; price: number; compareAt?: number; stock: number; stockSeen?: number }[];
   customization: {
     label: string;
     kind: "TEXT" | "SELECT";
@@ -76,7 +83,7 @@ export interface ItemInput {
 /** The seller saves a draft or submits an item. New shops wait for approval; others publish at once. */
 export async function saveItem(
   sellerId: string,
-  { productId, intent, input }: { productId?: string; intent: "draft" | "submit"; input: ItemInput },
+  { productId, version, intent, input }: { productId?: string; intent: "draft" | "submit"; input: ItemInput } & Version,
 ): Promise<ProductStatus> {
   try {
     return await transaction(async (tx) => {
@@ -87,14 +94,8 @@ export async function saveItem(
       if (productId && !existing) throw new UserError("Item not found.");
       if (existing?.status === "REMOVED")
         throw new UserError("This item was removed by CeyLiving and can’t be edited.");
-      const { images, variants, customization, ...fields } = input;
-      await assertPhotosUsable(
-        tx,
-        sellerId,
-        "PRODUCT_IMAGE",
-        images.map((i) => i.id),
-        existing?.images.map((i) => i.photoId),
-      );
+      assertSameVersion(existing, version);
+      await assertUsable(tx, sellerId, input, existing);
 
       const others = (await approvedCount(shop, tx)) - (existing?.status === "ACTIVE" ? 1 : 0);
       const status: ProductStatus =
@@ -111,44 +112,15 @@ export async function saveItem(
             );
       const keepsDate = existing && (existing.status === "ACTIVE" || status !== "ACTIVE");
       const data = {
-        ...fields,
+        ...itemFields(input),
         slug,
         status,
         rejectionReason: null,
-        processingDays: input.type === "MADE_TO_ORDER" ? (input.processingDays ?? null) : null,
-        isCustomizable: customization.length > 0,
         publishedAt: keepsDate ? existing.publishedAt : new Date(),
       };
-      if (existing) {
-        assertChanged(await tx.product.updateMany({ where: { id, status: existing.status }, data }));
-        await tx.productImage.deleteMany({ where: { productId: id } });
-        await tx.productVariant.deleteMany({ where: { productId: id } });
-        await tx.customizationField.deleteMany({ where: { productId: id } });
-      } else await tx.product.create({ data: { ...data, id, shopId: shop.id } });
-
-      await tx.productImage.createMany({
-        data: images.map((image, position) => ({ productId: id, position, photoId: image.id, alt: image.alt })),
-      });
-      await tx.productVariant.createMany({
-        data: variants.map((v, position) => ({
-          productId: id,
-          position,
-          sku: `${slug.slice(0, 12).toUpperCase()}-${position + 1}`,
-          label: v.label,
-          priceCents: v.price,
-          compareAtPriceCents: v.compareAt,
-          stock: v.stock,
-        })),
-      });
-      await tx.customizationField.createMany({
-        data: customization.map((f, position) => ({
-          ...f,
-          productId: id,
-          position,
-          key: `field${position + 1}`,
-          options: f.kind === "SELECT" ? f.options : [],
-        })),
-      });
+      if (existing) assertChanged(await tx.product.updateMany({ where: { id, status: existing.status }, data }));
+      else await tx.product.create({ data: { ...data, id, shopId: shop.id } });
+      await saveParts(tx, id, slug, input);
       if (status === "PENDING_REVIEW")
         await notifyAdmins(tx, {
           type: "product.pending",
@@ -162,6 +134,145 @@ export async function saveItem(
     if (isDuplicate(error)) throw new UserError("Another item just took this name. Save again.");
     throw error;
   }
+}
+
+const EDITABLE: ProductStatus[] = ["PENDING_REVIEW", "ACTIVE", "REJECTED", "ARCHIVED"];
+
+/** Whether an admin may correct this item. Drafts are the seller's own, and removed items stay as they were. */
+export const canAdminEdit = ({ status }: { status: ProductStatus }): boolean => EDITABLE.includes(status);
+
+/** An admin corrects a seller's item. It keeps its status and its address, and the seller is told why. */
+export async function editItemAsAdmin(
+  adminId: string,
+  { productId, version, reason, input }: { productId: string; reason: string; input: ItemInput } & Version,
+): Promise<void> {
+  await transaction(async (tx) => {
+    const existing = await tx.product.findUnique({
+      where: { id: productId },
+      include: { ...withParts, shop: true },
+    });
+    if (!existing) throw new UserError("Item not found.");
+    if (!canAdminEdit(existing)) throw new UserError("This item can’t be edited.");
+    assertSameVersion(existing, version);
+    await assertUsable(tx, adminId, input, existing);
+    const { id, slug, status } = existing;
+    const before = toProduct(existing);
+    assertChanged(await tx.product.updateMany({ where: { id, status }, data: itemFields(input) }));
+    await saveParts(tx, id, slug, input);
+    const after = toProduct(await tx.product.findUniqueOrThrow({ where: { id }, include: withParts }));
+    const changed = CHECKED.filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]));
+    if (!changed.length) throw new UserError("You haven’t changed anything yet.");
+    const only = (item: Product) => Object.fromEntries(changed.map((key) => [key, item[key]]));
+    await notify(tx, existing.shop.ownerId, {
+      type: "product.edited",
+      title: `CeyLiving changed “${after.title}”`,
+      href: `/seller/products/${id}/edit`,
+      email: {
+        text: [`Reason: ${reason}`, `Changed: ${changed.map((key) => FIELD_NAMES[key]).join(", ")}.`],
+        label: "See your item",
+      },
+    });
+    await audit(tx, adminId, "product.edited", "PRODUCT", id, { reason, before: only(before), after: only(after) });
+  });
+}
+
+const FIELD_NAMES = {
+  title: "title",
+  categorySlug: "category",
+  subcategory: "subcategory",
+  description: "description",
+  materials: "materials",
+  materialNote: "materials in words",
+  styles: "style",
+  tags: "tags",
+  type: "how it’s made",
+  processingDays: "processing time",
+  dimensions: "dimensions",
+  care: "care instructions",
+  isHeritage: "traditional craft label",
+  isEcoFriendly: "eco-friendly label",
+  images: "photos",
+  variants: "options, prices or stock",
+  customization: "personalization",
+} as const;
+const CHECKED = Object.keys(FIELD_NAMES) as (keyof typeof FIELD_NAMES)[];
+
+type ExistingItem = Prisma.ProductGetPayload<{ include: typeof withParts }>;
+
+/** The category must still be there, and new photos must belong to the person who saves. */
+async function assertUsable(tx: Tx, personId: string, input: ItemInput, existing: ExistingItem | null) {
+  if (input.categorySlug) await assertCategories(tx, [input.categorySlug], "categorySlug");
+  const photos = input.images.map((i) => i.id);
+  const alreadyThere = existing?.images.map((i) => i.photoId);
+  await assertPhotosUsable(tx, personId, "PRODUCT_IMAGE", photos, alreadyThere);
+}
+
+/** The seller and an admin may have the same item open: the second one to save must see the first change. */
+function assertSameVersion(existing: ExistingItem | null, version?: string) {
+  if (existing && version && existing.updatedAt.toISOString() !== version)
+    throw new UserError("This item was changed after you opened it. Reload the page to see the new version.");
+}
+
+/** The item's own columns, without its photos, options and personalization. */
+function itemFields(input: ItemInput) {
+  return {
+    title: input.title,
+    categorySlug: input.categorySlug || null,
+    subcategory: input.subcategory,
+    description: input.description,
+    materials: input.materials,
+    materialNote: input.materialNote,
+    styles: input.styles,
+    tags: input.tags,
+    type: input.type,
+    processingDays: input.type === "MADE_TO_ORDER" ? (input.processingDays ?? null) : null,
+    dimensions: input.dimensions,
+    care: input.care,
+    isHeritage: input.isHeritage,
+    isEcoFriendly: input.isEcoFriendly,
+    isCustomizable: input.customization.length > 0,
+  };
+}
+
+/** Writes the photos, options and personalization again, in the order of the form. */
+async function saveParts(tx: Tx, productId: string, slug: string, input: ItemInput): Promise<void> {
+  // Taking stock locks these rows too: an order is either counted here already, or waits for the new rows.
+  const stockNow = await tx.$queryRaw<{ sku: string; stock: number }[]>`
+    SELECT sku, stock FROM product_variants WHERE product_id = ${productId} ORDER BY sku FOR UPDATE`;
+  const stockOf = ({ sku, stock, stockSeen }: ItemInput["variants"][number]) => {
+    const now = stockNow.find((v) => v.sku === sku)?.stock;
+    return now === undefined || stockSeen === undefined ? stock : Math.max(0, stock + now - stockSeen);
+  };
+  await tx.productImage.deleteMany({ where: { productId } });
+  await tx.productVariant.deleteMany({ where: { productId } });
+  await tx.customizationField.deleteMany({ where: { productId } });
+  await tx.productImage.createMany({
+    data: input.images.map((image, position) => ({ productId, position, photoId: image.id, alt: image.alt })),
+  });
+  await tx.productVariant.createMany({
+    data: input.variants.map((v, position) => ({
+      productId,
+      position,
+      sku: `${slug.slice(0, 12).toUpperCase()}-${position + 1}`,
+      label: v.label,
+      priceCents: v.price,
+      compareAtPriceCents: v.compareAt,
+      stock: stockOf(v),
+    })),
+  });
+  await tx.customizationField.createMany({
+    data: input.customization.map((f, position) => ({
+      productId,
+      position,
+      key: `field${position + 1}`,
+      label: f.label,
+      kind: f.kind,
+      options: f.kind === "SELECT" ? f.options : [],
+      maxLength: f.maxLength,
+      isRequired: f.isRequired,
+      helper: f.helper,
+    })),
+  });
 }
 
 /** The seller takes an item off sale, or brings it back as a draft. */

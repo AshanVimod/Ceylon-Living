@@ -20,7 +20,7 @@ export type PostingRestriction = "NONE" | "MUTED" | "BANNED";
 export type ReportTargetType = "PRODUCT" | "SHOP" | "REVIEW" | "QUESTION" | "ANSWER";
 export type PayoutStatus = "SCHEDULED" | "PAID";
 export type CustomRequestStatus = "OPEN" | "QUOTED" | "ACCEPTED" | "DECLINED" | "EXPIRED";
-export type UploadPurpose = "PRODUCT_IMAGE" | "SHOP_LOGO" | "SHOP_BANNER" | "APPLICATION_PHOTO";
+export type UploadPurpose = "PRODUCT_IMAGE" | "SHOP_LOGO" | "SHOP_BANNER" | "APPLICATION_PHOTO" | "CATEGORY_PHOTO";
 
 export interface Photo {
   /** Photo id: an upload id (upl_…) or an Unsplash id (lib/photos.ts). */
@@ -151,7 +151,9 @@ export interface Product {
   slug: string;
   title: string;
   shopSlug: string;
+  /** Both are empty in a draft without a category. */
   categorySlug: string;
+  categoryName: string;
   subcategory: string;
   description: string;
   materials: Material[];

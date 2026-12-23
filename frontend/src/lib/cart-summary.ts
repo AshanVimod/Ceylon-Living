@@ -1,5 +1,5 @@
 import type { LookupProduct } from "./catalogue";
-import { shippingForSubtotal } from "./config";
+import { shippingForSubtotal, type Fees } from "./config";
 import type { CartLine } from "@/services/cart";
 import type { ProductVariant } from "./types";
 
@@ -19,8 +19,9 @@ export interface ShopGroup {
 /**
  * Prices the cart from current catalogue prices, never from stored values,
  * and splits it per shop with a flat delivery fee each. Items no longer for sale are dropped.
+ * The fees arrive together with the products.
  */
-export function summarizeCart(cart: CartLine[], products: Map<string, LookupProduct>) {
+export function summarizeCart(cart: CartLine[], products: Map<string, LookupProduct>, fees?: Fees) {
   const groups = new Map<string, ShopGroup>();
   for (const line of cart) {
     const product = products.get(line.productSlug);
@@ -39,7 +40,7 @@ export function summarizeCart(cart: CartLine[], products: Map<string, LookupProd
   }
   const list = [...groups.values()].map((g) => ({
     ...g,
-    shippingCents: shippingForSubtotal(g.subtotalCents),
+    shippingCents: fees ? shippingForSubtotal(g.subtotalCents, fees) : 0,
   }));
   const subtotalCents = list.reduce((s, g) => s + g.subtotalCents, 0);
   const shippingCents = list.reduce((s, g) => s + g.shippingCents, 0);

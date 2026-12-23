@@ -1,22 +1,23 @@
 import type { Metadata } from "next";
 import { DemoForm, Field, TextArea } from "@/components/forms/fields";
 import { Container } from "@/components/ui/section-heading";
-import { FREE_SHIPPING_THRESHOLD_CENTS, PAYMENT_WINDOW_HOURS, SHIPPING_FEE_PER_SHOP_CENTS } from "@/lib/config";
+import { PAYMENT_WINDOW_HOURS, type Fees } from "@/lib/config";
 import { formatLkr } from "@/lib/format";
+import { getFees } from "@/services/settings";
 
 export const metadata: Metadata = {
   title: "Help",
   description: "Delivery, returns, payments and how to contact CeyLiving.",
 };
 
-const sections = [
+const sectionsFor = (fees: Fees) => [
   {
     id: "delivery",
     title: "Delivery",
     faqs: [
       {
         q: "How much is delivery?",
-        a: `Each shop charges a flat ${formatLkr(SHIPPING_FEE_PER_SHOP_CENTS)} per order, free when your order from that shop is over ${formatLkr(FREE_SHIPPING_THRESHOLD_CENTS)}. If you buy from two shops, you pay two delivery fees, because each maker ships separately. You see the total before you pay.`,
+        a: `Each shop charges a flat ${formatLkr(fees.shippingFeeCents)} per order, free when your order from that shop is over ${formatLkr(fees.freeShippingFromCents)}. If you buy from two shops, you pay two delivery fees, because each maker ships separately. You see the total before you pay.`,
       },
       {
         q: "How long does it take?",
@@ -73,7 +74,8 @@ const sections = [
   },
 ];
 
-export default function HelpPage() {
+export default async function HelpPage() {
+  const sections = sectionsFor(await getFees());
   return (
     <Container className="pt-10">
       <h1 className="text-[2.5rem] sm:text-[3.2rem]">Help</h1>

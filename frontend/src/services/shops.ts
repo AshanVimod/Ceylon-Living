@@ -6,6 +6,7 @@ import { requireRole } from "./session";
 // Shops and items of every status, for seller and admin pages. Public pages use catalogue.ts.
 export {
   approvedCount,
+  canAdminEdit,
   findPayoutAccount,
   findProductById,
   findShopById,

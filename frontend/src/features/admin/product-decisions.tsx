@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ConfirmAction } from "@/components/forms/confirm-action";
 import type { ProductStatus } from "@/lib/types";
 import { decideProductAction } from "@/services/shop-actions";
@@ -37,6 +38,14 @@ export function ProductDecisions({
             tone="secondary"
           />
         </>
+      ) : null}
+      {status !== "REMOVED" ? (
+        <Link
+          href={`/admin/products/${productId}/edit`}
+          className="inline-flex h-11 items-center rounded-full border border-ink/25 px-5 text-sm font-semibold transition-colors hover:border-ink"
+        >
+          Edit
+        </Link>
       ) : null}
       {status !== "REMOVED" ? (
         <ConfirmAction

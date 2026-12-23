@@ -7,7 +7,8 @@ import { TrustStrip } from "./trust-strip";
 import { SearchBox } from "@/components/layout/search-box";
 import { ProductGrid } from "@/features/product/product-card";
 import { Container, SectionHeading } from "@/components/ui/section-heading";
-import { categories, lowestPriceCents, type CatalogueProduct } from "@/lib/catalogue";
+import { lowestPriceCents, type CatalogueProduct } from "@/lib/catalogue";
+import { getCategories } from "@/services/categories";
 import { PRICE_CHIPS } from "@/lib/config";
 import { getPublicProduct, publicShops, queryCatalogue } from "@/services/catalogue";
 
@@ -35,6 +36,7 @@ function collections(pools: Pools, heroSlug: string) {
 }
 
 export async function HomePage() {
+  const categories = await getCategories();
   // Each collection reads a small page; 12 leaves room to skip items another collection already shows.
   const [shops, all, newest, customizable, ecoFriendly, heritagePool, mask, budgetCounts] = await Promise.all([
     publicShops(),

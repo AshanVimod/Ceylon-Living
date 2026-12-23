@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { SORTS } from "@/lib/catalogue";
 import { CloseIcon, SlidersIcon } from "@/components/ui/icons";
+import type { Category } from "@/lib/types";
 import { FilterFields, useFilterParams } from "./filter-fields";
 
-export function FilterSidebar({ showCategory = true }: { showCategory?: boolean }) {
+/** Without `categories` the category filter is hidden, as on the page of one category. */
+export function FilterSidebar({ categories }: { categories?: Category[] }) {
   return (
     <aside aria-label="Filters" className="hidden lg:block">
-      <FilterFields showCategory={showCategory} />
+      <FilterFields categories={categories} />
     </aside>
   );
 }
@@ -32,7 +34,8 @@ export function activeFilterCount(params: URLSearchParams, showCategory: boolean
   );
 }
 
-export function ResultsToolbar({ total, showCategory = true }: { total: number; showCategory?: boolean }) {
+export function ResultsToolbar({ total, categories }: { total: number; categories?: Category[] }) {
+  const showCategory = Boolean(categories);
   const { params, update, isPending } = useFilterParams();
   const [open, setOpen] = useState(false);
   const count = activeFilterCount(params, showCategory);
@@ -118,7 +121,7 @@ export function ResultsToolbar({ total, showCategory = true }: { total: number; 
               </button>
             </div>
             <div className="flex-1 overflow-y-auto px-5 py-5">
-              <FilterFields showCategory={showCategory} />
+              <FilterFields categories={categories} />
             </div>
             <div className="flex gap-3 border-t border-line px-5 py-4">
               <button

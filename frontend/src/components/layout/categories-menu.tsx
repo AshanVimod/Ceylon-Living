@@ -3,11 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { categories } from "@/lib/categories";
 import { photoUrl } from "@/lib/format";
+import type { Category } from "@/lib/types";
 import { ChevronDownIcon } from "@/components/ui/icons";
 
-export function CategoriesMenu() {
+export function CategoriesMenu({ categories }: { categories: Category[] }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);

@@ -1,11 +1,11 @@
-import { changeRole, findPerson, restrictPosting } from "../accounts/people";
+import { changeRole, findPerson, lockAdmins, restrictPosting } from "../accounts/people";
 import { database, newId, transaction, type Tx } from "../database/client";
 import type { ContentStatus, Prisma, ReportStatus, ReportTargetType } from "../database/generated/client";
 import { UserError } from "../errors";
 import { AUTO_HIDE_REPORT_THRESHOLD, MS } from "../rules";
 import { limitUse } from "../security/attempts";
 import { assertChanged, assertMove, isDuplicate, type Flow } from "./flow";
-import { audit, notify } from "./messages";
+import { audit, notify, notifyAdmins } from "./messages";
 import { plain } from "./rows";
 
 // What people report, and what admins do about posts and people. Admins hide or delete posts but never edit them.
@@ -339,6 +339,32 @@ export async function makeAdmin(adminId: string, userId: string, reason: string)
       throw new UserError("Only customers can be given admin access.");
     await notify(tx, userId, { type: "user.role", title: "Your account now has admin access", href: "/admin" });
     await audit(tx, adminId, "user.role_changed", "USER", userId, { reason, before: "CUSTOMER", after: "ADMIN" });
+  });
+}
+
+/** Takes admin access away: the person is a customer again and is signed out everywhere. */
+export async function removeAdmin(adminId: string, userId: string, reason: string): Promise<void> {
+  await transaction(async (tx) => {
+    // Admins act one after the other here, and only an admin who still is one may go on. So one always stays.
+    if (!(await lockAdmins(tx)).includes(adminId)) throw new UserError("Only admins can do this.");
+    if (userId === adminId) throw new UserError("You can’t take away your own access. Ask another admin.");
+    if (!(await changeRole(userId, "ADMIN", "CUSTOMER", tx))) throw new UserError("This person isn’t an admin.");
+    await notify(tx, userId, {
+      type: "user.role",
+      title: "Your account no longer has admin access",
+      href: "/account",
+      email: {
+        text: [`Reason: ${reason}`, "You can still sign in and shop as a customer."],
+        label: "Go to your account",
+      },
+    });
+    const { name } = await tx.user.findUniqueOrThrow({ where: { id: userId } });
+    await notifyAdmins(tx, {
+      type: "user.role",
+      title: `${name} is no longer an admin`,
+      href: `/admin/users/${userId}`,
+    });
+    await audit(tx, adminId, "user.role_changed", "USER", userId, { reason, before: "ADMIN", after: "CUSTOMER" });
   });
 }
 
