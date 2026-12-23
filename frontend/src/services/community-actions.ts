@@ -11,7 +11,7 @@ import { formToObject, newId, parseInput, requireActor, runAction, UserError } f
 import { CATALOGUE_TAG } from "./catalogue";
 import { canPost, reviewableItems } from "./community";
 
-// What people post on the product page. Limits on how often someone may post come with the backend.
+// What people post on the product page. Limits on how often someone may post come later.
 
 async function requirePoster(): Promise<User> {
   const user = await requireActor();

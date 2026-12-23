@@ -1,0 +1,205 @@
+// The CeyLiving database. Names in tables are snake_case, times include their time zone.
+// Rules Prisma can't express (checks, user rights) are in the SQL files in migrations/.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/database/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  CUSTOMER
+  SELLER
+  ADMIN
+}
+
+enum PostingRestriction {
+  NONE
+  MUTED
+  BANNED
+}
+
+enum EmailStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+// ---------- People ----------
+
+model User {
+  id                 String             @id
+  name               String
+  /// Stored lowercase (CHECK in the migration), so this unique index is case-insensitive.
+  email              String             @unique
+  phone              String?
+  role               Role               @default(CUSTOMER)
+  emailVerified      Boolean            @map("email_verified")
+  postingRestriction PostingRestriction @default(NONE) @map("posting_restriction")
+  mutedUntil         DateTime?          @map("muted_until") @db.Timestamptz(3)
+  restrictionReason  String?            @map("restriction_reason")
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+  deletedAt          DateTime?          @map("deleted_at") @db.Timestamptz(3)
+  /// Kept up to date by Better Auth. The site shows no profile image yet.
+  updatedAt          DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  image              String?
+  /// An authenticator app is set up and confirmed. Better Auth sets it; sign-in then asks for a code.
+  twoFactorEnabled   Boolean            @default(false) @map("two_factor_enabled")
+
+  addresses           Address[]
+  sessions            Session[]
+  accounts            Account[]
+  twoFactor           TwoFactor?
+  passkeys            Passkey[]
+  emailDeliveries     EmailDelivery[]
+
+  @@index([role])
+  @@map("users")
+}
+
+model Address {
+  id            String  @id
+  userId        String  @map("user_id")
+  label         String
+  recipientName String  @map("recipient_name")
+  line1         String
+  line2         String?
+  city          String
+  district      String
+  postalCode    String? @map("postal_code")
+  phone         String
+
+  /// An account's saved addresses go when the account is deleted.
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+// ---------- Sign-in (managed by Better Auth) ----------
+
+model Session {
+  id        String   @id
+  token     String   @unique
+  userId    String   @map("user_id")
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// This session was opened with two steps (a password and an authenticator code or recovery code,
+  /// or a passkey). Set only by the server when the session is created; sellers and admins need it.
+  twoStep   Boolean  @default(false) @map("two_step")
+
+  /// A user's sessions end with the user row.
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id")
+  password              String?
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(3)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(3)
+  scope                 String?
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([identifier])
+  @@index([expiresAt])
+  @@map("verifications")
+}
+
+model TwoFactor {
+  id                      String    @id
+  userId                  String    @unique @map("user_id")
+  secret                  String
+  backupCodes             String    @map("backup_codes")
+  /// False until the person enters a first code from the app; until then sign-in doesn't ask for one.
+  verified                Boolean   @default(true)
+  failedVerificationCount Int       @default(0) @map("failed_verification_count")
+  lockedUntil             DateTime? @map("locked_until") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("two_factors")
+}
+
+model Passkey {
+  id           String    @id
+  name         String?
+  publicKey    String    @map("public_key")
+  userId       String    @map("user_id")
+  credentialID String    @unique @map("credential_id")
+  counter      Int
+  deviceType   String    @map("device_type")
+  backedUp     Boolean   @map("backed_up")
+  transports   String?
+  createdAt    DateTime? @default(now()) @map("created_at") @db.Timestamptz(3)
+  aaguid       String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("passkeys")
+}
+
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt @map("last_request")
+
+  @@map("rate_limits")
+}
+
+// ---------- Emails ----------
+
+model EmailDelivery {
+  id            String      @id
+  template      String
+  userId        String      @map("user_id")
+  /// What the email shows, for example its link. Emptied as soon as the email is sent or given up on.
+  data          Json?
+  status        EmailStatus @default(QUEUED)
+  attempts      Int         @default(0)
+  /// The worker takes the email from this time on; a failed try moves it later.
+  nextAttemptAt DateTime    @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  /// A short code, for example smtp_550. Never the address or the provider's own words.
+  lastError     String?     @map("last_error")
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  sentAt        DateTime?   @map("sent_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([status, nextAttemptAt])
+  @@map("email_deliveries")
+}

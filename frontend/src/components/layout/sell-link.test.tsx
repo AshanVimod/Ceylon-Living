@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mockData } from "@/mocks/db";
 import type { Session } from "@/services/session";
+import { people } from "../../../test/fake-accounts";
 
 let session: Session | null = null;
 vi.mock("@/services/session", () => ({ getSession: async () => session }));
@@ -9,7 +9,7 @@ const { sellLinkTarget } = await import("./sell-link");
 
 afterEach(() => (session = null));
 
-const as = (id: string) => (session = { user: mockData().users.find((u) => u.id === id)! });
+const as = (id: string) => (session = { user: people.get(id)! });
 
 describe("selling link in the header", () => {
   it("invites visitors and customers to open a shop", async () => {

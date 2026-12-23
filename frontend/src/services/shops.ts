@@ -1,4 +1,5 @@
 import "server-only";
+import { listPeople } from "@ceyliving/backend/accounts";
 import { updateTag } from "next/cache";
 import { notFound } from "next/navigation";
 import { SHOP_SLUG, TEXT_LIMITS } from "@/lib/config";
@@ -45,7 +46,8 @@ export async function findPayoutAccount(shopId: string): Promise<PayoutAccount |
 
 /** One row per shop for the admin's list: owner, item count, rating and open reports. */
 export async function shopOverview(statuses: ProductStatus[]) {
-  const { users, products, reports, reviews } = mockData();
+  const owners = new Map((await listPeople()).map((u) => [u.id, u.name]));
+  const { products, reports, reviews } = mockData();
   const ratingOf = (shopId: string) => {
     const stars = reviews.filter((r) => r.shopId === shopId && r.status === "VISIBLE").map((r) => r.rating);
     return stars.length ? { average: stars.reduce((a, b) => a + b, 0) / stars.length, count: stars.length } : undefined;
@@ -53,7 +55,7 @@ export async function shopOverview(statuses: ProductStatus[]) {
   return (await listShops()).map((s) => ({
     s,
     rating: ratingOf(s.id),
-    ownerName: users.find((u) => u.id === s.ownerId)?.name ?? "Unknown",
+    ownerName: owners.get(s.ownerId) ?? "Unknown",
     reports: reports.filter((r) => r.targetType === "SHOP" && r.targetId === s.id && r.status === "OPEN").length,
     itemCount: products.filter((p) => p.shopSlug === s.slug && statuses.includes(p.status)).length,
   }));

@@ -1,4 +1,5 @@
 import "server-only";
+import { listAdminIds } from "@ceyliving/backend/accounts";
 import type { Notification, User } from "@/lib/types";
 import { mockData } from "@/mocks/db";
 import { newId } from "./action-helpers";
@@ -27,6 +28,6 @@ export function notify(userId: string | undefined, type: string, title: string, 
     });
 }
 
-export function notifyAdmins(type: string, title: string, href: string): void {
-  for (const u of mockData().users) if (u.role === "ADMIN") notify(u.id, type, title, href);
+export async function notifyAdmins(type: string, title: string, href: string): Promise<void> {
+  for (const id of await listAdminIds()) notify(id, type, title, href);
 }

@@ -1,18 +1,22 @@
 import "server-only";
-import type { Address, User } from "@/lib/types";
+import {
+  addressesOf,
+  findPerson,
+  listPeople,
+  personCheckSiteKey,
+  twoStepStatus,
+  type TwoStepStatus,
+} from "@ceyliving/backend/accounts";
+import { connection } from "next/server";
+import type { User } from "@/lib/types";
 import { mockData } from "@/mocks/db";
 
-export async function findUserById(id: string): Promise<User | undefined> {
-  return mockData().users.find((u) => u.id === id);
-}
+export { addressesOf, findPerson as findUserById, listPeople as listUsers, twoStepStatus, type TwoStepStatus };
 
-/** Everyone with an account, oldest first. For admin pages. */
-export async function listUsers(): Promise<User[]> {
-  return mockData().users.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
-}
-
-export async function addressesOf(userId: string): Promise<Address[]> {
-  return mockData().addresses.filter((a) => a.userId === userId);
+/** Cloudflare's public key for the "are you a person" check on forms. */
+export async function personCheckKey(): Promise<string> {
+  await connection(); // read when someone visits, not when the site is built
+  return personCheckSiteKey();
 }
 
 /** Everything the site holds about one person, for "Download my data". */

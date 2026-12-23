@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mockData } from "@/mocks/db";
 import { buildSeed } from "@/mocks/seed";
+import { people, resetPeople } from "../../test/fake-accounts";
 import { placeOrder, ordersOfShop } from "./orders";
 import { queryCatalogue } from "./catalogue";
 import { cancelUnpaidAction, paymentReceivedAction, refundSentAction } from "./payment-actions";
@@ -10,8 +11,9 @@ import { saveWhatsAppNumberAction } from "./settings-actions";
 
 let viewer: string | null = null;
 vi.mock("./session", () => ({
-  currentUser: async () => mockData().users.find((u) => u.id === viewer) ?? null,
+  currentUser: async () => people.get(viewer ?? "") ?? null,
 }));
+vi.mock("@ceyliving/backend/accounts", () => import("../../test/fake-accounts"));
 
 const form = (values: Record<string, string>) => {
   const data = new FormData();
@@ -45,6 +47,7 @@ async function newOrder() {
 
 beforeEach(() => {
   Object.assign(mockData(), buildSeed(new Date()));
+  resetPeople();
   viewer = "user_admin";
 });
 

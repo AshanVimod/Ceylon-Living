@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mockData, mockPhotos } from "@/mocks/db";
 import type { UploadPurpose } from "@/lib/types";
 import { buildSeed } from "@/mocks/seed";
+import { people, resetPeople } from "../../test/fake-accounts";
 import { decideApplicationAction, submitApplicationAction } from "./application-actions";
 import { getPublicProduct, getPublicShop } from "./catalogue";
 import { confirmDeliveryAction, transitionOrderAction } from "./order-actions";
@@ -21,8 +22,9 @@ import {
 
 let viewer: string | null = null;
 vi.mock("./session", () => ({
-  currentUser: async () => mockData().users.find((u) => u.id === viewer) ?? null,
+  currentUser: async () => people.get(viewer ?? "") ?? null,
 }));
+vi.mock("@ceyliving/backend/accounts", () => import("../../test/fake-accounts"));
 vi.mock("next/navigation", async (original) => ({ ...(await original()), redirect: vi.fn() }));
 
 const APPLICANT = "user_customer";
@@ -40,7 +42,7 @@ const photo = (ownerId: string, purpose: UploadPurpose) => {
   return id;
 };
 const myShop = () => mockData().shops.find((s) => s.ownerId === APPLICANT);
-const roleOf = (id: string) => mockData().users.find((u) => u.id === id)?.role;
+const roleOf = (id: string) => people.get(id)?.role;
 
 async function apply() {
   viewer = APPLICANT;
@@ -100,6 +102,7 @@ async function setUpShop() {
 
 beforeEach(() => {
   Object.assign(mockData(), buildSeed(new Date()));
+  resetPeople();
   viewer = null;
 });
 

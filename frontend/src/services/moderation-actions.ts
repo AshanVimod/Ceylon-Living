@@ -1,5 +1,6 @@
 "use server";
 
+import { changeRole, findPerson, restrictPosting } from "@ceyliving/backend/accounts";
 import { refresh, updateTag } from "next/cache";
 import type { ActionResult, ActionState } from "@/lib/action-result";
 import { MS } from "@/lib/config";
@@ -120,19 +121,22 @@ export async function restrictUserAction(_: ActionState, form: FormData): Promis
   return runAction(async () => {
     const admin = await requireAdmin();
     const { userId, action, days = 7, reason } = parseInput(restrictionSchema, formToObject(form));
-    const user = mockData().users.find((u) => u.id === userId);
+    const user = await findPerson(userId);
     if (!user) throw new UserError("User not found.");
     if (user.role === "ADMIN") throw new UserError("Admins can’t mute or ban another admin or themselves.");
     const before = { restriction: user.postingRestriction, mutedUntil: user.mutedUntil };
-    Object.assign(user, {
-      postingRestriction: action === "lift" ? "NONE" : action === "ban" ? "BANNED" : "MUTED",
+    const after = {
+      restriction: action === "lift" ? "NONE" : action === "ban" ? "BANNED" : "MUTED",
       mutedUntil: action === "mute" ? new Date(Date.now() + days * MS.day).toISOString() : undefined,
+    } as const;
+    await restrictPosting(user.id, {
+      postingRestriction: after.restriction,
+      mutedUntil: after.mutedUntil,
       restrictionReason: action === "lift" ? undefined : reason,
     });
     const title =
       action === "lift" ? "You can post reviews and questions again" : "Your posting access has been limited";
     notify(user.id, `user.${action}`, title, "/account");
-    const after = { restriction: user.postingRestriction, mutedUntil: user.mutedUntil };
     audit(admin.id, `user.${action}`, "USER", user.id, { reason, before, after });
     refresh();
     const messages = {
@@ -163,10 +167,10 @@ export async function changeRoleAction(_: ActionState, form: FormData): Promise<
   return runAction(async () => {
     const admin = await requireAdmin();
     const input = parseInput(roleChangeSchema, formToObject(form));
-    const user = mockData().users.find((u) => u.id === input.userId && !u.deletedAt);
-    if (!user) throw new UserError("User not found.");
-    if (user.role !== "CUSTOMER") throw new UserError("Only customers can be given admin access.");
-    user.role = input.role;
+    const user = await findPerson(input.userId);
+    if (!user || user.deletedAt) throw new UserError("User not found.");
+    if (!(await changeRole(user.id, "CUSTOMER", input.role)))
+      throw new UserError("Only customers can be given admin access.");
     notify(user.id, "user.role", "Your account now has admin access", "/admin");
     audit(admin.id, "user.role_changed", "USER", user.id, {
       reason: input.reason,

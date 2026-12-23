@@ -1,4 +1,5 @@
 import "server-only";
+import { listPeople } from "@ceyliving/backend/accounts";
 import { AUTO_HIDE_REPORT_THRESHOLD } from "@/lib/config";
 import { daysSince } from "@/lib/format";
 import type { ContentStatus, ProductAnswer, ProductQuestion, Report, Review } from "@/lib/types";
@@ -96,7 +97,8 @@ export interface QueueItem {
 
 /** One list of reviews, questions and answers: most reported first, then newest. */
 export async function moderationQueue(filter: { type?: string; view?: string }): Promise<QueueItem[]> {
-  const { products, users, reviews, questions, answers, reports } = mockData();
+  const users = new Map((await listPeople()).map((u) => [u.id, u.name]));
+  const { products, reviews, questions, answers, reports } = mockData();
   const item = (
     type: QueueItem["type"],
     post: Pick<QueueItem, "id" | "authorId" | "status" | "statusReason" | "createdAt">,
@@ -134,7 +136,7 @@ export async function moderationQueue(filter: { type?: string; view?: string }):
       item("QUESTION", q, q.body, q.authorName, { word: "Question on", productId: q.productId, anchor: `q-${q.id}` }),
     ),
     ...answers.map((a) => {
-      const author = a.authorRole === "ADMIN" ? "CeyLiving team" : users.find((u) => u.id === a.authorId)?.name;
+      const author = a.authorRole === "ADMIN" ? "CeyLiving team" : users.get(a.authorId);
       const productId = questions.find((q) => q.id === a.questionId)?.productId;
       return item("ANSWER", a, a.body, author ?? "Unknown", {
         word: "Answer on",

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Container } from "@/components/ui/section-heading";
+import { personCheckKey } from "@/services/accounts";
 import { currentUser, demoSignInAllowed, safeNextPath } from "@/services/session";
 import { SignInForm } from "./auth-forms";
 import { DemoAccountsPanel } from "./demo-accounts-panel";
@@ -8,7 +9,7 @@ import { DemoAccountsPanel } from "./demo-accounts-panel";
 export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
 
 async function SignInContent({ searchParams }: { searchParams: PageProps<"/signin">["searchParams"] }) {
-  const { next, deleted } = await searchParams;
+  const { next, deleted, reset, signedOut } = await searchParams;
   const nextPath = safeNextPath(next);
   const user = await currentUser();
   return (
@@ -18,7 +19,18 @@ async function SignInContent({ searchParams }: { searchParams: PageProps<"/signi
           Your account was deleted and you’ve been signed out. Thank you for shopping with CeyLiving.
         </p>
       ) : null}
-      <SignInForm next={nextPath} signedInAs={user?.name} />
+      <SignInForm
+        next={nextPath}
+        checkKey={await personCheckKey()}
+        signedInAs={user?.name}
+        notice={
+          reset === "1"
+            ? "Your new password is saved, and you’ve been signed out everywhere. Sign in with it now."
+            : signedOut === "everywhere"
+              ? "You’ve been signed out on every device."
+              : undefined
+        }
+      />
       {demoSignInAllowed() ? <DemoAccountsPanel next={nextPath} currentUserId={user?.id} /> : null}
     </>
   );

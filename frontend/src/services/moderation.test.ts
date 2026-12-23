@@ -2,14 +2,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mockData } from "@/mocks/db";
 import { buildSeed } from "@/mocks/seed";
+import { people, resetPeople } from "../../test/fake-accounts";
 import { decideApplicationAction } from "./application-actions";
 import { changeRoleAction, moderateAction, resolveReportAction, restrictUserAction } from "./moderation-actions";
 import { decideProductAction, decideShopAction } from "./shop-actions";
 
 let viewer: string | null = null;
 vi.mock("./session", () => ({
-  currentUser: async () => mockData().users.find((u) => u.id === viewer) ?? null,
+  currentUser: async () => people.get(viewer ?? "") ?? null,
 }));
+vi.mock("@ceyliving/backend/accounts", () => import("../../test/fake-accounts"));
 
 const form = (values: Record<string, string>) => {
   const data = new FormData();
@@ -20,6 +22,7 @@ const reason = "A clear reason for the record";
 
 beforeEach(() => {
   Object.assign(mockData(), buildSeed(new Date()));
+  resetPeople();
   viewer = "user_admin";
 });
 
@@ -53,10 +56,11 @@ describe("admin decisions", () => {
       () => restrictUserAction(null, form({ userId: "user_customer", action: "ban", reason })),
       () => changeRoleAction(null, form({ userId: "user_customer", role: "ADMIN", reason })),
     ];
-    const before = JSON.stringify(d);
+    const state = () => JSON.stringify([d, [...people]]);
+    const before = state();
     for (viewer of ["user_customer", "user_seller", null])
       for (const run of values)
         expect(await run()).toMatchObject({ ok: false, message: expect.stringMatching(/admins|Sign in/) });
-    expect(JSON.stringify(d)).toBe(before);
+    expect(state()).toBe(before);
   });
 });

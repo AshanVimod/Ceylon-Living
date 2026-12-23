@@ -7,13 +7,16 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { REAPPLY_WAIT_DAYS } from "@/lib/config";
 import { formatDate } from "@/lib/format";
 import type { SellerApplication, User } from "@/lib/types";
+import { twoStepStatus } from "@/services/accounts";
 import { applicationsOf } from "@/services/applications";
 import { adminWaitingTotal } from "@/services/moderation";
 import { requireUser } from "@/services/session";
-import { signOut } from "@/services/session-actions";
+import { signOut, signOutEverywhere } from "@/services/session-actions";
 import { findShopByOwner } from "@/services/shops";
+import { ChangePasswordForm } from "./change-password-form";
 import { DeleteAccountButton } from "./delete-account";
 import { ProfileForm } from "./profile-form";
+import { Passkeys } from "./two-step-panels";
 
 export const metadata: Metadata = { title: "My profile" };
 
@@ -127,7 +130,8 @@ function CustomerLinks() {
 
 async function Profile() {
   const user = await requireUser("/account");
-  const application = (await applicationsOf(user.id))[0];
+  const [application] = await applicationsOf(user.id);
+  const twoStep = await twoStepStatus(user.id);
   return (
     <>
       <PageTitle title="My profile" />
@@ -165,6 +169,55 @@ async function Profile() {
           </div>
           <div className="mt-6 border-t border-line pt-6">
             <ProfileForm name={user.name} phone={user.phone} />
+          </div>
+        </section>
+
+        <section
+          aria-labelledby="security-heading"
+          className="rounded-lg border border-line bg-paper-raised p-5 sm:p-6"
+        >
+          <h2 id="security-heading" className="font-sans text-base font-semibold">
+            Sign-in and security
+          </h2>
+          <div className="mt-4 max-w-md">
+            <ChangePasswordForm />
+          </div>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
+            <div className="max-w-md">
+              <h3 className="font-sans text-[0.95rem] font-semibold">Two-step sign-in</h3>
+              <p className="mt-1 text-sm text-ink-soft">
+                {twoStep.appEnabled
+                  ? `On, with an authenticator app. ${twoStep.recoveryCodesLeft} recovery codes left.`
+                  : twoStep.passkeys.length
+                    ? "On, with a passkey. You can also add an authenticator app."
+                    : user.role === "CUSTOMER"
+                      ? "Off. Add an authenticator app or a passkey so a stolen password alone can’t open your account."
+                      : "Needed for sellers and admins. Set it up to open your dashboard."}
+              </p>
+            </div>
+            <Link href="/account/two-step" className={`${button} border border-ink/25 hover:border-ink`}>
+              {twoStep.appEnabled || twoStep.passkeys.length ? "Manage two-step" : "Set up two-step"}
+            </Link>
+          </div>
+          <div className="mt-6 border-t border-line pt-6">
+            <h3 className="font-sans text-[0.95rem] font-semibold">Passkeys</h3>
+            <p className="mt-1 mb-4 max-w-md text-sm text-ink-soft">
+              Sign in with your fingerprint, face or device PIN instead of typing a password.
+            </p>
+            <Passkeys passkeys={twoStep.passkeys} />
+          </div>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
+            <p className="max-w-md text-sm text-ink-soft">
+              Lost a phone or used a shared computer? Sign out on every device, this one included.
+            </p>
+            <form action={signOutEverywhere}>
+              <button
+                type="submit"
+                className={`${button} border border-ink/25 hover:border-lacquer hover:text-lacquer`}
+              >
+                Sign out everywhere
+              </button>
+            </form>
           </div>
         </section>
 

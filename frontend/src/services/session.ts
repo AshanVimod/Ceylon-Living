@@ -1,41 +1,58 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { demoSignInAllowed, signedInPerson, type Browser, type SignedInPerson } from "@ceyliving/backend/accounts";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import type { Role, User } from "@/lib/types";
-import { mockData } from "@/mocks/db";
+import { cache } from "react";
+import type { Role } from "@/lib/types";
 import { DEMO_ACCOUNTS } from "@/mocks/demo-accounts";
 
-// Who the site is viewed as. DEMO ONLY: the cookie just names a sample person, and anyone can change it.
-// It protects nothing. Real sign-in comes with the backend.
+// Who is signed in. The rules for passwords and sessions are in backend/src/accounts.
 
-export { DEMO_ACCOUNTS };
-export const DEMO_USER_COOKIE = "ceyliving_demo_user";
-
-export type SessionUser = User & { needsTwoStep?: boolean };
+export { DEMO_ACCOUNTS, demoSignInAllowed };
+export type SessionUser = SignedInPerson;
 
 export interface Session {
   user: SessionUser;
 }
 
-/** Off on a published site, where anyone could become an admin and change where orders go. */
-export function demoSignInAllowed(): boolean {
-  return process.env.NODE_ENV !== "production" || process.env.ENABLE_DEMO_LOGIN === "true";
-}
+/** Cookies set during a request. Next.js keeps showing the old ones until the next request. */
+const changedCookies = new WeakMap<object, Map<string, string>>();
+
+/** The visitor's browser, for the backend. */
+export const browser: Browser = {
+  async headers() {
+    const request = await headers();
+    const changed = changedCookies.get(request);
+    if (!changed) return new Headers(request);
+    const pairs = (request.get("cookie") ?? "").split(/;\s*/).filter((p) => p && !changed.has(p.split("=")[0]!));
+    for (const [name, value] of changed) if (value) pairs.push(`${name}=${encodeURIComponent(value)}`);
+    const result = new Headers(request);
+    result.set("cookie", pairs.join("; "));
+    return result;
+  },
+  async setCookies(list) {
+    const [request, store] = [await headers(), await cookies()];
+    const changed = changedCookies.get(request) ?? new Map<string, string>();
+    for (const { name, value, ...options } of list) {
+      store.set(name, value, options);
+      changed.set(name, options.maxAge === 0 ? "" : value);
+    }
+    changedCookies.set(request, changed);
+  },
+};
 
 /** Who is viewing, or null. */
 export async function currentUser(): Promise<SessionUser | null> {
   return (await getSession())?.user ?? null;
 }
 
-export async function getSession(): Promise<Session | null> {
+/** Asked once per page, however many parts of it want to know. */
+export const getSession = cache(async (): Promise<Session | null> => {
   await connection(); // pages that depend on the viewer are never prepared in advance
-  if (!demoSignInAllowed()) return null;
-  const id = (await cookies()).get(DEMO_USER_COOKIE)?.value;
-  if (!DEMO_ACCOUNTS.some((a) => a.id === id)) return null;
-  const user = mockData().users.find((u) => u.id === id && !u.deletedAt);
+  const user = await signedInPerson(browser);
   return user ? { user } : null;
-}
+});
 
 /** Sends visitors to sign in and then back to `next`, a path on this site. */
 export async function requireUser(next: string): Promise<SessionUser> {
@@ -48,6 +65,7 @@ export async function requireUser(next: string): Promise<SessionUser> {
 export async function requireRole(roles: Role[], next: string): Promise<SessionUser> {
   const user = await requireUser(next);
   if (!roles.includes(user.role)) redirect("/account");
+  if (user.needsTwoStep) redirect(`/account/two-step?next=${encodeURIComponent(next)}`);
   return user;
 }
 

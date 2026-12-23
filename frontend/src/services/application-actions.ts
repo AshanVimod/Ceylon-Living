@@ -1,5 +1,6 @@
 "use server";
 
+import { changeRole, findPerson } from "@ceyliving/backend/accounts";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionResult, ActionState } from "@/lib/action-result";
@@ -44,7 +45,7 @@ export async function submitApplicationAction(_: ActionState, form: FormData): P
     if (open) Object.assign(open, fields);
     else mockData().applications.push(application);
     const title = open ? `${input.shopName} updated their application` : `New seller application: ${input.shopName}`;
-    notifyAdmins("application.submitted", title, `/admin/applications/${application.id}`);
+    await notifyAdmins("application.submitted", title, `/admin/applications/${application.id}`);
     return { ok: true };
   });
   if (result.ok) redirect("/sell/apply/submitted");
@@ -60,8 +61,9 @@ export async function decideApplicationAction(_: ActionState, form: FormData): P
     const app = d.applications.find((a) => a.id === input.applicationId);
     if (!app) throw new UserError("Application not found.");
     if (app.status !== "PENDING") throw new UserError("This application isn’t waiting for a decision.");
-    const applicant = d.users.find((u) => u.id === app.userId);
-    if (input.decision === "approve" && applicant?.role !== "CUSTOMER")
+    const applicant = await findPerson(app.userId);
+    // Their role changes first, and only from customer, so an application can't be approved twice.
+    if (input.decision === "approve" && !(await changeRole(app.userId, "CUSTOMER", "SELLER")))
       throw new UserError("This person can no longer become a seller.");
 
     const to = input.decision === "approve" ? "APPROVED" : input.decision === "reject" ? "REJECTED" : "NEEDS_CHANGES";
@@ -69,7 +71,6 @@ export async function decideApplicationAction(_: ActionState, form: FormData): P
     const now = new Date().toISOString();
     Object.assign(app, { status: to, decidedById: admin.id, decidedAt: now, updatedAt: now, adminNote: reason });
     if (to === "APPROVED" && applicant) {
-      applicant.role = "SELLER";
       d.shops.push({
         id: newId("shop"),
         ownerId: applicant.id,

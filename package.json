@@ -1,0 +1,30 @@
+{
+  "name": "ceylon-living",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "setup": "npm run setup -w backend",
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build -w frontend",
+    "check": "npm run check -w backend && npm run check -w frontend"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "eslint": "9.39.5",
+    "prettier": "3.9.10",
+    "typescript": "5.9.3",
+    "vitest": "5.0.5"
+  },
+  "overrides": {
+    "effect": "3.22.6",
+    "mysql2": "3.25.0"
+  },
+  "engines": {
+    "node": ">=22.12 <23",
+    "npm": ">=10"
+  }
+}

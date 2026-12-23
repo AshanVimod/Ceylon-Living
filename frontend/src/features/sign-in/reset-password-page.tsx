@@ -6,7 +6,7 @@ import { ResetPasswordForm } from "./auth-forms";
 
 export const metadata: Metadata = { title: "Choose a new password", robots: { index: false } };
 
-/** The backend will check the token in the email's link before it saves a new password. */
+/** The emailed link is checked first (services/auth-api.ts), which sends people here with a token or an error. */
 async function Reset({ searchParams }: { searchParams: PageProps<"/reset-password">["searchParams"] }) {
   const { token, error } = await searchParams;
   if (typeof token !== "string" || !token || error) {
@@ -23,7 +23,7 @@ async function Reset({ searchParams }: { searchParams: PageProps<"/reset-passwor
       </div>
     );
   }
-  return <ResetPasswordForm />;
+  return <ResetPasswordForm token={token} />;
 }
 
 export default function ResetPasswordPage(props: PageProps<"/reset-password">) {

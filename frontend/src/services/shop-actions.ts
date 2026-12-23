@@ -1,5 +1,6 @@
 "use server";
 
+import { changeRole } from "@ceyliving/backend/accounts";
 import { refresh, updateTag } from "next/cache";
 import type { ActionResult, ActionState } from "@/lib/action-result";
 import { APPROVED_ITEMS_FOR_AUTOPUBLISH } from "@/lib/config";
@@ -157,7 +158,7 @@ export async function saveProductAction(_: ActionState, form: FormData): Promise
     else products.push(product);
 
     if (status === "PENDING_REVIEW")
-      notifyAdmins("product.pending", `New item to review: ${product.title}`, "/admin/products");
+      await notifyAdmins("product.pending", `New item to review: ${product.title}`, "/admin/products");
     await activateIfReady(shop);
     updateTag(CATALOGUE_TAG);
     const messages = {
@@ -239,8 +240,7 @@ export async function decideShopAction(_: ActionState, form: FormData): Promise<
       const open = d.sellerOrders.filter((so) => so.shopId === shop.id && OPEN_ORDER.includes(so.status)).length;
       if (open) throw new UserError(`Finish or refund ${open} open order(s) before closing this shop.`);
       for (const p of d.products) if (p.shopSlug === shop.slug && p.status !== "REMOVED") p.status = "ARCHIVED";
-      const owner = d.users.find((u) => u.id === shop.ownerId);
-      if (owner) owner.role = "CUSTOMER";
+      await changeRole(shop.ownerId, "SELLER", "CUSTOMER");
       Object.assign(shop, { status: "CLOSED", statusReason: reason });
       notify(shop.ownerId, "shop.closed", "Your shop has been closed", "/account");
     } else {

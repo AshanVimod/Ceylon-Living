@@ -1,0 +1,30 @@
+# The database and a test inbox for this computer. Both only answer to this computer, and the passwords are used
+# nowhere else. Read the test emails at http://localhost:8026.
+name: ceylon-living
+
+services:
+  postgres:
+    image: postgres:17.11-alpine
+    environment:
+      POSTGRES_USER: ceyliving_owner
+      POSTGRES_PASSWORD: local_owner
+      POSTGRES_DB: ceyliving
+    ports:
+      - "127.0.0.1:15433:5432"
+    volumes:
+      - data:/var/lib/postgresql/data
+      - ./database:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ceyliving_owner -d ceyliving"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  inbox:
+    image: axllent/mailpit:v1.33.0
+    ports:
+      - "127.0.0.1:8026:8025"
+      - "127.0.0.1:1026:1025"
+
+volumes:
+  data:

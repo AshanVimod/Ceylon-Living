@@ -2,7 +2,6 @@ import { SHIPPING_FEE_PER_SHOP_CENTS } from "@/lib/config";
 import { productSeeds, type ProductSeed } from "./products";
 import { shopSeeds } from "./shops";
 import type {
-  Address,
   AuditLogEntry,
   CustomRequest,
   HelpfulVote,
@@ -22,16 +21,14 @@ import type {
   SellerOrderStatus,
   Shop,
   ShopSettings,
-  User,
 } from "@/lib/types";
 
-// The demo data: five sign-in accounts, ten shops, their items, orders, reviews and questions.
+// The demo data: ten shops, their items, orders, reviews and questions.
 // mocks/db.ts keeps it in memory while the site runs. Times are relative to
 // `now`, so "delivered 3 days ago" stays true whenever it is loaded.
 
 /** Every row of the demo data, table by table. */
 export interface SeedData {
-  users: User[];
   applications: SellerApplication[];
   shops: Shop[];
   payoutAccounts: PayoutAccount[];
@@ -45,7 +42,6 @@ export interface SeedData {
   reports: Report[];
   auditLog: AuditLogEntry[];
   notifications: Notification[];
-  addresses: Address[];
   rateEvents: RateEvent[];
   payouts: Payout[];
   customRequests: CustomRequest[];
@@ -70,65 +66,10 @@ const ADDRESS = {
 const iso = (base: Date, days: number) => new Date(base.getTime() + days * 86_400_000).toISOString();
 const slugId = (s: string) => s.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
 
-function seedUsers(now: Date): User[] {
-  const base = { emailVerified: true, postingRestriction: "NONE" as const, createdAt: iso(now, -400) };
-  return [
-    {
-      ...base,
-      id: "user_customer",
-      name: "Anushka Perera",
-      email: "anushka@example.lk",
-      phone: "0771234567",
-      role: "CUSTOMER",
-    },
-    {
-      ...base,
-      id: "user_applicant",
-      name: "Tharindu Silva",
-      email: "tharindu@example.lk",
-      phone: "0712345678",
-      role: "CUSTOMER",
-      createdAt: iso(now, -40),
-    },
-    {
-      ...base,
-      id: "user_seller",
-      name: "Ruwan Wijesuriya",
-      email: "ruwan@example.lk",
-      phone: "0779876543",
-      role: "SELLER",
-    },
-    { ...base, id: "user_seller_suspended", name: "Chaminda Silva", email: "chaminda@example.lk", role: "SELLER" },
-    { ...base, id: "user_admin", name: "Dilani Fernando", email: "dilani@ceyliving.example", role: "ADMIN" },
-    {
-      ...base,
-      id: "user_muted",
-      name: "Nuwan Jayasinghe",
-      email: "nuwan@example.lk",
-      role: "CUSTOMER",
-      postingRestriction: "MUTED",
-      mutedUntil: iso(now, 7),
-      restrictionReason: "Posted the same promotional message on many items.",
-    },
-  ];
-}
-
-function seedShops(now: Date): { shops: Shop[]; owners: User[] } {
-  const owners: User[] = [];
-  const shops = shopSeeds.map((s): Shop => {
-    let ownerId = SHOP_OWNERS[s.slug];
-    if (!ownerId) {
-      ownerId = `user_owner_${slugId(s.slug)}`;
-      owners.push({
-        id: ownerId,
-        name: s.ownerName,
-        email: `${slugId(s.ownerName).replace(/-/g, ".")}@example.lk`,
-        role: "SELLER",
-        emailVerified: true,
-        postingRestriction: "NONE",
-        createdAt: iso(now, -300),
-      });
-    }
+/** The owners are people in backend/prisma/sample-people.ts. */
+function seedShops(now: Date): Shop[] {
+  return shopSeeds.map((s): Shop => {
+    const ownerId = SHOP_OWNERS[s.slug] ?? `user_owner_${s.slug}`;
     const suspended = s.slug === "pol-katu-lanka";
     return {
       ...s,
@@ -140,7 +81,6 @@ function seedShops(now: Date): { shops: Shop[]; owners: User[] } {
       updatedAt: iso(now, -30),
     };
   });
-  return { shops, owners };
 }
 
 function toProduct(seed: ProductSeed, now: Date): Product {
@@ -209,11 +149,9 @@ function buildOrder(spec: OrderSpec) {
 }
 
 export function buildSeed(now: Date): SeedData {
-  const users = seedUsers(now);
-  const { shops, owners } = seedShops(now);
+  const shops = seedShops(now);
   const products = productSeeds.map((p) => toProduct(p, now));
   const data: SeedData = {
-    users: [...users, ...owners],
     applications: [],
     shops,
     payoutAccounts: shops.map((shop) => ({
@@ -235,7 +173,6 @@ export function buildSeed(now: Date): SeedData {
     reports: [],
     auditLog: [],
     notifications: [],
-    addresses: [{ id: "addr_home", userId: "user_customer", label: "Home", ...ADDRESS }],
     rateEvents: [],
     payouts: [],
     customRequests: [],
@@ -262,7 +199,7 @@ export function buildSeed(now: Date): SeedData {
 
 type AddOrder = (spec: Omit<OrderSpec, "number">) => OrderItem;
 
-/** Each existing review becomes a verified review on a completed demo order. */
+/** Their writers are REVIEWERS in backend/prisma/sample-people.ts. Each existing review becomes a verified review on a completed demo order. */
 function seedReviews(
   data: SeedData,
   now: Date,
@@ -277,15 +214,6 @@ function seedReviews(
       if (!authorId) {
         authorId = `user_reviewer_${reviewerIds.size}`;
         reviewerIds.set(r.customerName, authorId);
-        data.users.push({
-          id: authorId,
-          name: r.customerName,
-          email: `${authorId}@example.lk`,
-          role: "CUSTOMER",
-          emailVerified: true,
-          postingRestriction: "NONE",
-          createdAt: iso(now, -200),
-        });
       }
       const product = productBySlug(seed.slug);
       const shop = shopBySlug(seed.shopSlug);
