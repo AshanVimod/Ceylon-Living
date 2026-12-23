@@ -372,13 +372,15 @@ model Shop {
   @@map("shops")
 }
 
-/// Where a shop's money goes. Only the last four digits of the account number are kept for now.
+/// Where a shop's money goes.
 model PayoutAccount {
   shopId       String    @id @map("shop_id")
   bankName     String    @map("bank_name")
   branch       String
   accountName  String    @map("account_name")
   accountLast4 String    @map("account_last4")
+  /// Encrypted (src/security/encryption.ts). Null when it was saved before we kept it.
+  accountNumber String?  @map("account_number")
   /// The first transfer to this account has been recorded.
   verifiedAt   DateTime? @map("verified_at") @db.Timestamptz(3)
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)

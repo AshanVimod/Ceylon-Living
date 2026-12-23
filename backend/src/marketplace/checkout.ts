@@ -1,7 +1,8 @@
 import { database, transaction, type Tx } from "../database/client";
 import { UserError } from "../errors";
-import { MS, PAYMENT_CHECK_HOURS, PAYMENT_WINDOW_HOURS, shippingForSubtotal } from "../rules";
+import { MS, ORDERS_BEFORE_CHECK, PAYMENT_CHECK_HOURS, PAYMENT_WINDOW_HOURS, shippingForSubtotal } from "../rules";
 import { limitUse } from "../security/attempts";
+import { requirePerson } from "../security/person-check";
 import { isDuplicate } from "./flow";
 import { audit, notify } from "./messages";
 import { toOrder, toOrderItem, toProduct, withParts, type Product, type ShippingAddress } from "./rows";
@@ -27,8 +28,10 @@ export interface Checkout {
   shippingAddress: ShippingAddress;
 }
 
-/** Limits how many orders one visitor can start, because every order holds stock. */
-export const limitOrders = (visitor: Headers) => limitUse("order", visitor);
+/** Every order holds stock, so a visitor can start only some, and soon has to show they are a person. */
+export async function limitOrders(visitor: Headers, check: unknown): Promise<void> {
+  if ((await limitUse("order", visitor)) > ORDERS_BEFORE_CHECK) await requirePerson(check, visitor);
+}
 
 /** The personal details of one item, by label, checked against what the item asks for. */
 function checkCustomization({ title, customization: fields = [] }: Product, values: Record<string, string>) {

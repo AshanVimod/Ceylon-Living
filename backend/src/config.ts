@@ -10,6 +10,7 @@ export const LOCAL = {
   SITE_URL: "http://localhost:3000",
   AUTH_SECRET: "local-development-only-sign-in-secret",
   VISITOR_HASH_KEY: "local-development-only-visitor-hash-key",
+  BANK_DETAILS_KEY: "bG9jYWwtZGV2ZWxvcG1lbnQtb25seS1iYW5rLWtleSE=",
   // Cloudflare's published test keys: the check always passes.
   TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
   TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
@@ -27,6 +28,11 @@ const schema = z.object({
   AUTH_SECRET: secret,
   /** Turns visitors' network addresses into codes, so the real ones are never stored. */
   VISITOR_HASH_KEY: secret,
+  /** Encrypts sellers' account numbers. To change it, put the new key first and the old one behind it with a comma. */
+  BANK_DETAILS_KEY: z
+    .string()
+    .transform((keys) => keys.split(",").map((key) => key.trim()))
+    .refine((keys) => keys.every((key) => /^[A-Za-z0-9+/]{43}=$/.test(key)), "make it with: openssl rand -base64 32"),
   TURNSTILE_SITE_KEY: z.string().min(1),
   TURNSTILE_SECRET_KEY: z.string().min(1),
   SMTP_URL: z.url({ protocol: /^smtps?$/ }),
@@ -50,7 +56,11 @@ export function readConfig(env: Record<string, string | undefined>): Config {
   const config = result.data;
   // A production build may run on this computer with the local values. Anywhere else they are refused.
   if (!isLocalSite(config.SITE_URL)) {
-    const reused = Object.entries(LOCAL).filter(([key, value]) => config[key as keyof Config] === value);
+    const reused = Object.entries(LOCAL).filter(([key, value]) =>
+      String(config[key as keyof Config])
+        .split(",")
+        .includes(value),
+    );
     if (reused.length) throw new Error(`Set your own values for: ${reused.map(([key]) => key).join(", ")}`);
     if (!config.SITE_URL.startsWith("https://")) throw new Error("SITE_URL must start with https://");
   }

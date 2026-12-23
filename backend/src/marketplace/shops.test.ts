@@ -17,6 +17,8 @@ import {
   publicProducts,
   publicShops,
   saveItem,
+  findPayoutAccount,
+  exportMyData,
   savePayoutAccount,
   savePhoto,
   submitApplication,
@@ -114,6 +116,8 @@ describe("opening a shop", () => {
     expect((await findShopByOwner(MAKER))!.status).toBe("ACTIVE");
     const account = await database().payoutAccount.findUniqueOrThrow({ where: { shopId: shop.id } });
     expect([account.accountLast4, JSON.stringify(account)]).toEqual(["6789", expect.not.stringContaining("12345")]);
+    expect(await findPayoutAccount(shop.id)).not.toHaveProperty("accountNumber");
+    expect(JSON.stringify(await exportMyData(MAKER))).not.toContain(account.accountNumber);
 
     expect(await isPublic("test-carved-bowl")).toBe(false);
     const { id: productId } = await database().product.findFirstOrThrow({ where: { shopId: shop.id } });

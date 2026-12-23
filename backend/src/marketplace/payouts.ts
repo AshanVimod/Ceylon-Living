@@ -1,9 +1,12 @@
 import { database, newId, transaction } from "../database/client";
 import { UserError } from "../errors";
 import { commissionFor, MS, PAYOUT_HOLD_DAYS } from "../rules";
+import { limitUse } from "../security/attempts";
+import { decrypt, encrypt, usesOldKey } from "../security/encryption";
 import { audit, notify } from "./messages";
 import { rupees } from "./money";
 import { plain, toSellerOrder } from "./rows";
+import { bankDetailsOf } from "./shops";
 
 // What shops earned, and the bank transfers to them. An admin makes the transfers by hand and records them here.
 
@@ -97,6 +100,40 @@ export async function generatePayouts(adminId: string): Promise<number> {
       created++;
     });
   return created;
+}
+
+/** Where to send one payout. Shows the whole account number, so each look is written to the audit log. */
+export async function payoutBankDetails(adminId: string, payoutId: string) {
+  await limitUse("bankDetails", adminId);
+  return transaction(async (tx) => {
+    const payout = await tx.payout.findUnique({
+      where: { id: payoutId, status: "SCHEDULED" },
+      include: { shop: { include: { payoutAccount: true } } },
+    });
+    const account = payout?.shop.payoutAccount;
+    if (!account) throw new UserError("This payout has no bank account to send to, or is already paid.");
+    if (!account.accountNumber)
+      throw new UserError("Only the last four digits were kept. Ask the seller to save their bank details again.");
+    await audit(tx, adminId, "payout.account_viewed", "PAYOUT", payoutId, { after: { shop: payout.shop.name } });
+    const { accountName, bankName, branch } = account;
+    const accountNumber = decrypt(account.accountNumber, bankDetailsOf(payout.shopId));
+    return { accountName, bankName, branch, accountNumber };
+  });
+}
+
+/** Saves account numbers again with the newest key. Afterwards the old key can be taken out of the settings. */
+export async function renewBankDetailsKey(): Promise<number> {
+  const saved = await database().payoutAccount.findMany({ where: { accountNumber: { not: null } } });
+  const old = saved.filter((a) => usesOldKey(a.accountNumber!));
+  for (const { shopId, accountNumber } of old) {
+    const place = bankDetailsOf(shopId);
+    // Only if the seller hasn't changed it in the meantime.
+    await database().payoutAccount.updateMany({
+      where: { shopId, accountNumber },
+      data: { accountNumber: encrypt(decrypt(accountNumber!, place), place) },
+    });
+  }
+  return old.length;
 }
 
 /** An admin made the bank transfer. */

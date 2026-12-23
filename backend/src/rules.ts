@@ -71,6 +71,18 @@ export const USE_LIMITS = {
   application: { max: 3, windowMs: DAY },
   customRequest: { max: 5, windowMs: DAY },
   photo: { max: 60, windowMs: HOUR },
+  /** Typing the current password or an app code again on the account page. */
+  passwordCheck: { max: 10, windowMs: HOUR / 4 },
+  /** Downloading one's own data. */
+  dataCopy: { max: 5, windowMs: HOUR },
+  /** An admin looking at a seller's full account number. */
+  bankDetails: { max: 60, windowMs: HOUR },
+  /** Everything a signed-in person can do together, so no single action needs a limit to be safe. */
+  anyAction: { max: 600, windowMs: HOUR },
   // Per visitor, because no account is needed. Unpaid orders hold stock, and many phones can share one address.
   order: { max: 20, windowMs: HOUR },
 } as const;
+/** How often one visitor may ask for listings and search suggestions in a minute. */
+export const READS_PER_MINUTE = 240;
+/** Orders a visitor can start in an hour before the "are you a person" check appears. */
+export const ORDERS_BEFORE_CHECK = 3;

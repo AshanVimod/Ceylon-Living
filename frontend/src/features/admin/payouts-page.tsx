@@ -7,7 +7,7 @@ import { formatDate, formatLkr, payoutAccountLabel } from "@/lib/format";
 import { listPayouts } from "@/services/payouts";
 import { requireRole } from "@/services/session";
 import { findPayoutAccount, listShops } from "@/services/shops";
-import { GeneratePayoutsButton, MarkPaidButton } from "./payout-actions";
+import { BankDetailsButton, GeneratePayoutsButton, MarkPaidButton } from "./payout-actions";
 
 export const metadata = { title: "Payouts" };
 
@@ -60,7 +60,12 @@ async function Payouts() {
                   {p.reference ? <span className="mt-1 block text-xs text-ink-soft">Ref {p.reference}</span> : null}
                 </Td>
                 <Td>
-                  {p.status === "SCHEDULED" && shop ? <MarkPaidButton payoutId={p.id} shopName={shop.name} /> : null}
+                  {p.status === "SCHEDULED" && shop ? (
+                    <div className="flex flex-wrap gap-2">
+                      <BankDetailsButton payoutId={p.id} />
+                      <MarkPaidButton payoutId={p.id} shopName={shop.name} />
+                    </div>
+                  ) : null}
                 </Td>
               </tr>
             );

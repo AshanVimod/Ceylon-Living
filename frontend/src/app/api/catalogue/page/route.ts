@@ -2,10 +2,13 @@ import type { NextRequest } from "next/server";
 import { parseProductQuery } from "@/lib/catalogue";
 import { PAGE_SIZE } from "@/lib/config";
 import { getPublicShop, publicProductsOfShop, queryCatalogue } from "@/services/catalogue";
+import { refuseTooManyReads } from "@/services/limits";
 import { getCategories } from "@/services/categories";
 
 /** The next page of a listing, for "Load more". Only public items are returned. */
 export async function GET(request: NextRequest) {
+  const refused = refuseTooManyReads(request.headers);
+  if (refused) return refused;
   const params = Object.fromEntries(request.nextUrl.searchParams);
   if (params.shop !== undefined) {
     const shop = await getPublicShop(params.shop);

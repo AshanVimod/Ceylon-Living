@@ -49,10 +49,11 @@ Ceylon-Living/
 │   ├── src/
 │   │   ├── accounts/     sign-up, sign-in, two steps, sessions, people
 │   │   ├── marketplace/  shops, items, orders, payments, reviews, photos
-│   │   ├── security/     limits on attempts, "are you a person" check
+│   │   ├── security/     limits, encryption, "are you a person" check
 │   │   ├── email/        the emails and the list of emails to send
 │   │   ├── rules.ts      time limits, and how fees are worked out
 │   │   ├── config.ts     every setting
+│   │   ├── backup.ts     encrypted copies of the database, and bringing one back
 │   │   └── worker.ts     sends the emails, cancels unpaid orders, clears out old data
 │   └── docker-compose.yml  the database for this computer
 └── docs/
@@ -106,7 +107,7 @@ Folders are inside `frontend/src/`, unless they start with `backend/`.
 | Header, footer, menus                     | `components/layout`                                          |                                                        |
 | Buttons, fields, dialogs, tables          | `components/forms`, `components/ui`                          |                                                        |
 | Colours, fonts                            | `app/globals.css`                                            |                                                        |
-| Time limits                               | `backend/src/rules.ts`                                       |                                                        |
+| Time limits, how often people may act     | `backend/src/rules.ts`                                       | `backend/src/security/attempts.ts`                     |
 | Districts                                 | `lib/districts.ts`                                           |                                                        |
 | What a form accepts                       | `lib/validation`                                             |                                                        |
 | Sample people, shops and items            | `backend/prisma/sample`                                      |                                                        |
@@ -224,7 +225,10 @@ the newest tables. Run `npx prisma migrate deploy` in `backend/` first.
 - **Two steps:** sellers and admins need an authenticator app or a passkey before anything of theirs opens.
 - **Sessions:** end after 7 days without use and 30 days in total; for admins after 2 and 12 hours. A new password, a new
   role or a new second step signs the person out elsewhere.
-- **Limits:** 5 tries per email and 30 per visitor in 15 minutes. After 3 wrong passwords comes a "person" check.
+- **Limits:** 5 tries per email and 30 per visitor in 15 minutes. After 3 wrong passwords comes a "person" check, and
+  after 3 orders in an hour too, because orders hold stock. Every other action has a limit as well (`rules.ts`).
+- **Bank details:** a seller's account number is encrypted before it is saved, and nobody gets it back, the seller
+  included. An admin sees it only for a payout that is still to be sent, and each look is in the audit log.
 - **No hints:** no answer shows a stranger whether an email has an account.
 - **Closed by default:** browsers can call only the addresses listed in `backend/src/accounts/http.ts`.
 - **Database:** the website's user can change rows, but not tables. Network addresses are stored only as codes.
@@ -233,6 +237,23 @@ the newest tables. Run `npx prisma migrate deploy` in `backend/` first.
 - **Record:** every admin decision is kept, and the website can't change or delete that record.
 - **Settings:** a published site doesn't start with a missing or local-only value (`backend/src/config.ts`).
 - **Demo accounts:** work only in development, on this computer.
+- **Attack scan:** run OWASP ZAP against a copy of the site with sample data before a launch, never against the live one.
+
+### Backups
+
+A backup holds everything, photos too, and is locked with a public key: the server can make copies but not open them.
+
+1. Once: `npm run backup -w backend -- keys`. Put the line it shows in `.env`, and keep the private key file in a safe
+   place away from the server, together with `AUTH_SECRET` and `BANK_DETAILS_KEY`.
+2. Every day: `npm run backup -w backend`. Copies older than 30 days are removed. On a server this needs PostgreSQL's own
+   `pg_dump`, and a schedule.
+3. To bring one back, make an empty database (and the user in `backend/database`, on a new server), then
+   `npm run backup -w backend -- restore <file> <private key file> <its address>`.
+
+`backup.test.ts` does all of this with every `npm run check` and compares each row.
+
+To change `BANK_DETAILS_KEY`, put the new key before the old one, with a comma, and run
+`npm run renew-bank-key -w backend`. Then the old key can go.
 
 Rules for all new code: check the person and their role on the server for every action; take prices, stock and totals from
 our own data, never from the browser; keep passwords, keys and bank details out of this repository.

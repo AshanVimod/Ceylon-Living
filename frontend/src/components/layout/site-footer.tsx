@@ -83,7 +83,7 @@ export async function SiteFooter() {
       <div className="border-t border-paper/15">
         <div className="mx-auto flex max-w-[1320px] flex-col gap-2 px-4 py-5 text-sm text-paper/70 sm:flex-row sm:justify-between sm:px-6">
           <p>© 2026 CeyLiving. Prices in Sri Lankan rupees.</p>
-          <p>Photos: Unsplash contributors. Demo shops and products.</p>
+          <p>Photos: Unsplash contributors.</p>
         </div>
       </div>
     </footer>

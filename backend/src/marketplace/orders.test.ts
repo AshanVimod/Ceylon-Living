@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { itemId, shopId } from "../../prisma/sample/marketplace";
-import { deliverEmails, newBrowser, useTestDatabase } from "../../test/helpers";
+import { deliverEmails, newBrowser, PERSON, useTestDatabase } from "../../test/helpers";
 import { database } from "../database/client";
-import { MS, USE_LIMITS } from "../rules";
+import { MS, ORDERS_BEFORE_CHECK, USE_LIMITS } from "../rules";
 import { runAutomaticTasks } from "./automatic";
 import {
   cancelUnpaidOrder,
@@ -17,6 +17,7 @@ import {
   moveOrder,
   ordersOfShop,
   paymentsOverview,
+  payoutBankDetails,
   placeOrder,
   recordRefund,
   setWhatsAppNumber,
@@ -120,9 +121,12 @@ describe("placing an order", () => {
     await setWhatsAppNumber(ADMIN, "");
     await expect(placeOrder(checkout())).rejects.toThrow("can’t take orders");
     const visitor = await newBrowser().headers();
-    for (let i = 0; i < USE_LIMITS.order.max; i++) await limitOrders(visitor);
-    await expect(limitOrders(visitor)).rejects.toThrow("many times");
-    await limitOrders(await newBrowser("203.0.113.99").headers());
+    for (let i = 0; i < ORDERS_BEFORE_CHECK; i++) await limitOrders(visitor, undefined);
+    // From here on the visitor has to pass the "are you a person" check.
+    await expect(limitOrders(visitor, undefined)).rejects.toThrow("you’re a person");
+    for (let i = ORDERS_BEFORE_CHECK + 1; i < USE_LIMITS.order.max; i++) await limitOrders(visitor, PERSON);
+    await expect(limitOrders(visitor, PERSON)).rejects.toThrow("many times");
+    await limitOrders(await newBrowser("203.0.113.99").headers(), undefined);
   });
 
   it("is found by its private id only, not by its number", async () => {
@@ -217,11 +221,17 @@ describe("from paid to delivered", () => {
     expect(new Set(payouts.map((p) => p.shopId)).size).toBe(payouts.length);
     const { id, grossCents, commissionCents, netCents } = payouts[0]!;
     expect(netCents).toBe(grossCents - commissionCents);
+    // The admin sees where to send it, and each look is written down without the number.
+    expect(await payoutBankDetails(ADMIN, id)).toMatchObject({ bankName: "Demo Bank", accountNumber: "000000004821" });
+    const looks = await database().auditEntry.findMany({ where: { action: "payout.account_viewed" } });
+    expect(looks).toMatchObject([{ actorId: ADMIN, targetId: id }]);
+    expect(JSON.stringify(looks)).not.toContain("4821");
     // Every one of these shops waits for its bank transfer, until the payout is marked paid.
     const waiting = await shopsToPay();
     expect(waiting).toBe(payouts.filter((p) => p.status === "SCHEDULED").length);
     await markPayoutPaid(ADMIN, id, "OUT-9");
     expect(await shopsToPay()).toBe(waiting - 1);
+    await expect(payoutBankDetails(ADMIN, id)).rejects.toThrow("already paid");
     await expect(markPayoutPaid(ADMIN, id, "OUT-9")).rejects.toThrow("Only scheduled");
   });
 });

@@ -142,7 +142,7 @@ export function PayoutForm({ current }: { current?: string }) {
         required
         inputMode="numeric"
         autoComplete="off"
-        helper="You’ll see only the last four digits after saving. This is a demo: don’t enter a real account number."
+        helper="We store it encrypted. After saving, you’ll see only the last four digits."
       />
     </ActionForm>
   );

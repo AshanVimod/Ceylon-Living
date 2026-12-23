@@ -17,9 +17,9 @@ export type PlaceOrderResult = ActionResult & { orderId?: string; whatsappUrl?: 
 /** Creates the order. Customers don't need an account. */
 export async function placeOrderAction(_: ActionState, form: FormData): Promise<PlaceOrderResult> {
   return runAction<PlaceOrderResult>(async () => {
-    const { idempotencyKey, lines, ...shippingAddress } = formToObject(form);
+    const { idempotencyKey, lines, "cf-turnstile-response": check, ...shippingAddress } = formToObject(form);
     const input = parseInput(checkoutSchema, { idempotencyKey, lines: parseJson(lines), shippingAddress });
-    await marketplace.limitOrders(await headers());
+    await marketplace.limitOrders(await headers(), check);
     const orderId = await marketplace.placeOrder(input, (await currentUser())?.id);
     updateTag(CATALOGUE_TAG); // the stock changed
     return { ok: true, orderId, whatsappUrl: (await findPlacedOrder(orderId))?.whatsappUrl };

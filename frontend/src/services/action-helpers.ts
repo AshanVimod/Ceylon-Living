@@ -1,5 +1,6 @@
 import "server-only";
 import { UserError } from "@ceyliving/backend/errors";
+import { limitUse } from "@ceyliving/backend/limits";
 import { unstable_rethrow } from "next/navigation";
 import type { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
@@ -23,7 +24,14 @@ export async function runAction<R extends ActionResult>(body: () => Promise<R>):
 export async function requireSignedIn(): Promise<SessionUser> {
   const user = await currentUser();
   if (!user) throw new UserError("Sign in to continue.");
+  await limitUse("anyAction", user.id);
   return user;
+}
+
+/** For actions that ask for the current password or a code: nobody may guess them on a device left signed in. */
+export async function requirePasswordTry(): Promise<void> {
+  const user = await requireSignedIn();
+  await limitUse("passwordCheck", user.id);
 }
 
 /** The person doing something. A seller or admin who skipped the second step may do nothing yet. */
@@ -40,6 +48,8 @@ export async function requireAdmin(): Promise<SessionUser> {
 }
 
 export function parseInput<T extends z.ZodType>(schema: T, input: unknown): z.infer<T> {
+  // An invisible character that programs send and the database can't store.
+  if (JSON.stringify(input)?.includes("\\u0000")) throw new UserError("Remove the unusual characters and try again.");
   const result = schema.safeParse(input);
   if (result.success) return result.data;
   const fieldErrors: Record<string, string> = {};

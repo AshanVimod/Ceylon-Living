@@ -1,6 +1,8 @@
 import type { Database, Prisma } from "../../src/database/client";
 import type { SellerOrderStatus } from "../../src/database/generated/client";
+import { bankDetailsOf } from "../../src/marketplace/shops";
 import { MS } from "../../src/rules";
+import { encrypt } from "../../src/security/encryption";
 import { sampleItems, type SampleItem } from "./items";
 import { sampleShops } from "./shops";
 
@@ -58,6 +60,7 @@ export async function addSampleMarketplace(db: Database, now: Date): Promise<voi
       branch: "Demo",
       accountName: shop.ownerName,
       accountLast4: "4821",
+      accountNumber: encrypt("000000004821", bankDetailsOf(shopId(shop.slug))),
       createdAt: daysAgo(300),
       updatedAt: daysAgo(30),
     })),

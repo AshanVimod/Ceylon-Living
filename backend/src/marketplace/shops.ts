@@ -3,6 +3,7 @@ import { database, transaction, type Tx } from "../database/client";
 import type { ShopStatus } from "../database/generated/client";
 import { UserError } from "../errors";
 import { SHOP_STORY_MIN } from "../rules";
+import { encrypt } from "../security/encryption";
 import { assertChanged, assertMove, isDuplicate, type Flow } from "./flow";
 import { audit, notify } from "./messages";
 import { OPEN_STATUSES } from "./orders";
@@ -152,19 +153,27 @@ export async function updateShop(sellerId: string, input: ShopInput): Promise<Sh
   }
 }
 
+/** Where an encrypted account number belongs. */
+export const bankDetailsOf = (shopId: string) => `payout_accounts:${shopId}`;
+
 export async function findPayoutAccount(shopId: string) {
-  const row = await database().payoutAccount.findUnique({ where: { shopId } });
+  const row = await database().payoutAccount.findUnique({ where: { shopId }, omit: { accountNumber: true } });
   return row ? plain(row) : undefined;
 }
 
-/** Keeps only the last four digits of the account number. */
+/** The number is encrypted. Everyone, the seller too, only sees its last four digits; for admins see payouts.ts. */
 export async function savePayoutAccount(
   sellerId: string,
   { accountNumber, ...input }: { accountName: string; bankName: string; branch: string; accountNumber: string },
 ): Promise<void> {
   await transaction(async (tx) => {
     const shop = await ownShop(tx, sellerId);
-    const data = { ...input, accountLast4: accountNumber.slice(-4), verifiedAt: null };
+    const data = {
+      ...input,
+      accountLast4: accountNumber.slice(-4),
+      accountNumber: encrypt(accountNumber, bankDetailsOf(shop.id)),
+      verifiedAt: null,
+    };
     const isChange = (await tx.payoutAccount.count({ where: { shopId: shop.id } })) > 0;
     await tx.payoutAccount.upsert({
       where: { shopId: shop.id },

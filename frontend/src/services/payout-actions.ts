@@ -3,6 +3,7 @@
 import * as marketplace from "@ceyliving/backend/marketplace";
 import { refresh } from "next/cache";
 import type { ActionResult, ActionState } from "@/lib/action-result";
+import { id } from "@/lib/validation/common";
 import { payoutPaidSchema } from "@/lib/validation/more";
 import { formToObject, parseInput, requireAdmin, runAction } from "./action-helpers";
 
@@ -15,6 +16,19 @@ export async function generatePayoutsAction(): Promise<ActionResult> {
       ok: true,
       message: created ? `${created} payout statement(s) created.` : "Nothing is ready to pay out yet.",
     };
+  });
+}
+
+export type BankDetails = Awaited<ReturnType<typeof marketplace.payoutBankDetails>>;
+
+/** The full account number, only when an admin asks for it. */
+export async function showBankDetailsAction(
+  _: ActionState,
+  form: FormData,
+): Promise<ActionResult & { details?: BankDetails }> {
+  return runAction<ActionResult & { details?: BankDetails }>(async () => {
+    const admin = await requireAdmin();
+    return { ok: true, details: await marketplace.payoutBankDetails(admin.id, parseInput(id, form.get("payoutId"))) };
   });
 }
 

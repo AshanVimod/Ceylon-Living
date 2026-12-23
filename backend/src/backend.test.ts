@@ -7,6 +7,9 @@ import { LOCAL, readConfig } from "./config";
 import { database } from "./database/client";
 import { queueEmail, sendNextEmail } from "./email/outbox";
 import { renderEmail } from "./email/templates";
+import { READS_PER_MINUTE } from "./rules";
+import { readsTooMuch } from "./security/attempts";
+import { decrypt, encrypt } from "./security/encryption";
 import { normalAddress, visitorAddress, visitorStandIn } from "./security/visitor-address";
 
 useTestDatabase();
@@ -17,6 +20,7 @@ describe("settings", () => {
     SITE_URL: "https://ceyliving.example",
     DATABASE_URL: "postgresql://ceyliving_app:other@db.example/ceyliving",
     AUTH_SECRET: "a".repeat(40),
+    BANK_DETAILS_KEY: Buffer.alloc(32, 7).toString("base64"),
     VISITOR_HASH_KEY: "b".repeat(40),
     TURNSTILE_SITE_KEY: "site-key",
     TURNSTILE_SECRET_KEY: "secret-key",
@@ -34,7 +38,35 @@ describe("settings", () => {
     expect(() => readConfig({ ...own, AUTH_SECRET: LOCAL.AUTH_SECRET })).toThrow(/your own values.*AUTH_SECRET/);
     expect(() => readConfig({ ...own, TURNSTILE_SECRET_KEY: LOCAL.TURNSTILE_SECRET_KEY })).toThrow(/TURNSTILE/);
     expect(() => readConfig({ ...own, AUTH_SECRET: "short" })).toThrow(/32 characters/);
+    expect(() => readConfig({ ...own, BANK_DETAILS_KEY: "short" })).toThrow(/BANK_DETAILS_KEY/);
+    const withLocal = `${own.BANK_DETAILS_KEY},${LOCAL.BANK_DETAILS_KEY}`;
+    expect(() => readConfig({ ...own, BANK_DETAILS_KEY: withLocal })).toThrow(/your own values.*BANK/);
     expect(() => readConfig({ ...own, SITE_URL: "http://ceyliving.example" })).toThrow(/https/);
+  });
+});
+
+describe("limits", () => {
+  it("stop programs that read the public lists too fast, but only that visitor", () => {
+    vi.useFakeTimers();
+    const program = new Headers({ "x-forwarded-for": "203.0.113.77" });
+    for (let i = 0; i < READS_PER_MINUTE; i++) expect(readsTooMuch(program)).toBe(false);
+    expect(readsTooMuch(program)).toBe(true);
+    expect(readsTooMuch(new Headers({ "x-forwarded-for": "203.0.113.78" }))).toBe(false);
+    vi.advanceTimersByTime(60_000);
+    expect(readsTooMuch(program)).toBe(false);
+    vi.useRealTimers();
+  });
+});
+
+describe("encrypted values", () => {
+  it("open only in their own place, unchanged, and look different every time", () => {
+    const saved = encrypt("123456789012", "shop:1");
+    expect(saved).not.toContain("123456789012");
+    expect(encrypt("123456789012", "shop:1")).not.toBe(saved);
+    expect(decrypt(saved, "shop:1")).toBe("123456789012");
+    expect(() => decrypt(saved, "shop:2")).toThrow();
+    expect(() => decrypt(saved.slice(0, -2) + (saved.endsWith("AA") ? "BB" : "AA"), "shop:1")).toThrow();
+    expect(() => decrypt("", "shop:1")).toThrow(/No key/);
   });
 });
 

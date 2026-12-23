@@ -9,7 +9,9 @@ import { DISTRICTS } from "@/lib/districts";
 import { formatLkr } from "@/lib/format";
 import { clearBuyNow, removeLines, selectBuyNow, selectCart, useStore } from "@/services/cart";
 import { useCatalogueLookup } from "@/services/use-catalogue-lookup";
+import { FormResult } from "@/components/forms/action-form";
 import { Field } from "@/components/forms/fields";
+import { PersonCheck } from "@/components/forms/person-check";
 import { ShieldIcon } from "@/components/ui/icons";
 import type { Address } from "@/lib/types";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -28,10 +30,13 @@ export function CheckoutView({
   customer,
   addresses,
   buyNow,
+  checkKey,
 }: {
   customer: CheckoutCustomer;
   addresses: Address[];
   buyNow: boolean;
+  /** For the "are you a person" check, which appears after several orders in a short time. */
+  checkKey: string;
 }) {
   const wholeCart = useStore(selectCart);
   const buyNowLine = useStore(selectBuyNow);
@@ -48,6 +53,7 @@ export function CheckoutView({
   const submitted = useRef<string[]>([]);
   const chat = useRef<Window | null>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
+  const checkRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!state) return;
@@ -61,7 +67,7 @@ export function CheckoutView({
       return;
     }
     chat.current?.close();
-    statusRef.current?.focus();
+    (!state.ok && state.fieldErrors?.turnstile ? checkRef : statusRef).current?.focus();
   }, [state, buyNow]);
 
   if (!hydrated || !lookup.ready) return <div className="skeleton h-96 rounded-lg" aria-busy="true" />;
@@ -127,7 +133,7 @@ export function CheckoutView({
             Some details are missing or invalid. They are marked below.
           </p>
         ) : null}
-        {state && !state.ok ? (
+        {state && !state.ok && !errors.turnstile ? (
           <p
             ref={statusRef}
             tabIndex={-1}
@@ -280,6 +286,11 @@ export function CheckoutView({
             <dd className="tabular-nums">{formatLkr(totalCents)}</dd>
           </div>
         </dl>
+        <div ref={checkRef} tabIndex={-1} className="mt-6 scroll-mt-40 empty:hidden focus:outline-none">
+          <FormResult state={state}>
+            <PersonCheck siteKey={checkKey} />
+          </FormResult>
+        </div>
         <button
           type="submit"
           disabled={!hydrated || pending || placed}

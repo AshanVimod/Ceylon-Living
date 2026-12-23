@@ -6,6 +6,7 @@
   "exports": {
     "./accounts": "./src/accounts/index.ts",
     "./errors": "./src/errors.ts",
+    "./limits": "./src/security/attempts.ts",
     "./marketplace": "./src/marketplace/index.ts",
     "./rules": "./src/rules.ts",
     "./sample-people": "./prisma/sample/people.ts"
@@ -16,6 +17,8 @@
     "seed": "tsx prisma/seed.ts",
     "worker": "tsx src/worker.ts",
     "make-admin": "tsx scripts/make-admin.ts",
+    "backup": "tsx scripts/backup.ts",
+    "renew-bank-key": "tsx scripts/renew-bank-key.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "eslint",

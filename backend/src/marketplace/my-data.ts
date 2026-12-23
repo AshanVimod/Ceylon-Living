@@ -1,6 +1,7 @@
 import { addressesOf, anonymisePerson, findPerson, type Person } from "../accounts/people";
 import { database, transaction } from "../database/client";
 import { UserError } from "../errors";
+import { limitUse } from "../security/attempts";
 import { applicationsOf } from "./applications";
 import { questionsByAuthor, reviewsByAuthor } from "./community";
 import { notificationsOf } from "./messages";
@@ -14,6 +15,7 @@ const FORMER = "Former customer";
 
 /** Everything the site holds about one person. */
 export async function exportMyData(userId: string) {
+  await limitUse("dataCopy", userId);
   const db = database();
   const [profile, addresses, orders, reviews, questions, reports, applications, accounts, requests, news, shops] =
     await Promise.all([
@@ -24,7 +26,7 @@ export async function exportMyData(userId: string) {
       questionsByAuthor(userId),
       db.report.findMany({ where: { reporterId: userId } }),
       applicationsOf(userId),
-      db.payoutAccount.findMany({ where: { shop: { ownerId: userId } } }),
+      db.payoutAccount.findMany({ where: { shop: { ownerId: userId } }, omit: { accountNumber: true } }),
       requestsOfCustomer(userId),
       notificationsOf(userId, 10_000),
       db.shop.findMany({ select: { id: true, name: true } }),

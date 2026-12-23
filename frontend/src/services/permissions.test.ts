@@ -1,7 +1,10 @@
 // @vitest-environment node
+import { limitUse } from "@ceyliving/backend/limits";
 import * as marketplace from "@ceyliving/backend/marketplace";
+import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActionResult, ActionState } from "@/lib/action-result";
+import { proxy } from "@/proxy";
 import { decideApplicationAction, submitApplicationAction } from "./application-actions";
 import { askQuestionAction, createReviewAction } from "./community-actions";
 import {
@@ -14,10 +17,11 @@ import {
 import { transitionOrderAction } from "./order-actions";
 import { deleteCategoryAction, saveCategoryAction } from "./category-actions";
 import { cancelPaidAction, cancelUnpaidAction, paymentReceivedAction, refundSentAction } from "./payment-actions";
-import { generatePayoutsAction, markPayoutPaidAction } from "./payout-actions";
+import { generatePayoutsAction, markPayoutPaidAction, showBankDetailsAction } from "./payout-actions";
 import { uploadPhotoAction } from "./photo-actions";
 import { photoResponse } from "./photos";
 import { saveFeesAction, saveWhatsAppNumberAction } from "./settings-actions";
+import { changePasswordAction } from "./security-actions";
 import type { SessionUser } from "./session";
 import { archiveProductAction, decideProductAction, decideShopAction, editProductAction } from "./shop-actions";
 
@@ -27,6 +31,7 @@ import { archiveProductAction, decideProductAction, decideShopAction, editProduc
 vi.mock("@ceyliving/backend/marketplace", async (original) =>
   Object.fromEntries(Object.keys(await original<object>()).map((name) => [name, vi.fn(async () => undefined)])),
 );
+vi.mock("@ceyliving/backend/limits", () => ({ limitUse: vi.fn() }));
 let viewer: SessionUser | null = null;
 vi.mock("./session", () => ({ currentUser: async () => viewer }));
 
@@ -91,6 +96,7 @@ describe("only admins", () => {
     ["record refunds", refundSentAction, { sellerOrderId: "o", reference: "TRF-1" }],
     ["make payouts", generatePayoutsAction, {}],
     ["mark payouts paid", markPayoutPaidAction, { payoutId: "p", reference: "TRF-1" }],
+    ["see a seller's account number", showBankDetailsAction, { payoutId: "p" }],
     ["change the WhatsApp number", saveWhatsAppNumberAction, { whatsappNumber: "0771234567" }],
     ["change the fees", saveFeesAction, fees],
     ["save categories", saveCategoryAction, category],
@@ -128,6 +134,24 @@ describe("a seller's changes", () => {
     });
     expect(backendCalls()).toBe(0);
   });
+});
+
+it("everything a signed-in person does is counted, and passwords separately", async () => {
+  viewer = person("CUSTOMER");
+  await run(changePasswordAction, {});
+  expect(vi.mocked(limitUse).mock.calls).toEqual([
+    ["anyAction", "user_CUSTOMER"],
+    ["passwordCheck", "user_CUSTOMER"],
+  ]);
+});
+
+it("text the database can't store is refused, in forms and in addresses", async () => {
+  viewer = person("ADMIN");
+  const values = { payoutId: "p", reference: "TRF-1\0" };
+  expect(await run(markPayoutPaidAction, values)).toMatchObject({ message: /unusual characters/ });
+  expect(backendCalls()).toBe(0);
+  expect(proxy(new NextRequest("http://localhost/admin/orders?q=%00")).status).toBe(400);
+  expect(proxy(new NextRequest("http://localhost/shop?q=100%25")).status).toBe(200);
 });
 
 it("only customers apply to open a shop", async () => {

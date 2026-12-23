@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import { database, newId } from "../database/client";
 import { UserError } from "../errors";
-import { USE_LIMITS } from "../rules";
-import { visitorKey } from "./visitor-address";
+import { READS_PER_MINUTE, USE_LIMITS } from "../rules";
+import { visitorAddress, visitorKey } from "./visitor-address";
 
-// Limits on sign-in, sign-up and password reset, and on how often people post or order. The counts are in the database, so they hold however many copies
-// of the site are running. Emails and network addresses are only kept as hashes.
+// Limits on sign-in, sign-up and password reset, and on how often people do other things. The counts are in the
+// database, so they hold however many copies of the site are running. Emails and network addresses are only
+// kept as hashes.
 
 const WINDOW_MS = 15 * 60_000;
 /** Attempts in 15 minutes. Many people can share one address (mobile networks), so it allows more. */
@@ -54,10 +55,27 @@ export async function needsCheck(email: string, headers: Headers): Promise<boole
   return rows.some((r) => Number(r.lastRequest) > Date.now() - WINDOW_MS && r.count >= FAILURES_BEFORE_CHECK);
 }
 
-/** Limits how often one person does something (see USE_LIMITS). `who` is their id, or their network for visitors. */
-export async function limitUse(kind: keyof typeof USE_LIMITS, who: string | Headers): Promise<void> {
+/** Limits how often one person does something (see USE_LIMITS), and returns how often it was. `who` is their id, or
+ *  their network for visitors. */
+export async function limitUse(kind: keyof typeof USE_LIMITS, who: string | Headers): Promise<number> {
   const { max, windowMs } = USE_LIMITS[kind];
   const key = typeof who === "string" ? who : `visitor:${visitorKey(who)}`;
-  if ((await count(`use:${kind}:${key}`, Date.now(), windowMs)) > max)
-    throw new UserError("You’ve done this many times in a short while. Please try again later.");
+  const times = await count(`use:${kind}:${key}`, Date.now(), windowMs);
+  if (times > max) throw new UserError("You’ve done this many times in a short while. Please try again later.");
+  return times;
+}
+
+let minute = 0;
+const reads = new Map<string, number>();
+
+/** For addresses that only read public data. Counted in memory: asking the database would cost more than it saves. */
+export function readsTooMuch(headers: Headers): boolean {
+  if (!visitorAddress(headers)) return false;
+  const now = Math.floor(Date.now() / 60_000);
+  if (now !== minute) reads.clear();
+  minute = now;
+  const key = visitorKey(headers);
+  const times = (reads.get(key) ?? 0) + 1;
+  reads.set(key, times);
+  return times > READS_PER_MINUTE;
 }
