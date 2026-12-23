@@ -10,6 +10,7 @@
     "setup": "npm run setup -w backend",
     "dev": "node scripts/dev.mjs",
     "build": "npm run build -w frontend",
+    "azure": "node scripts/azure.mjs",
     "check": "npm run check -w backend && npm run check -w frontend"
   },
   "devDependencies": {

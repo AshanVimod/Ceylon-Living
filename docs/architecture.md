@@ -53,9 +53,13 @@ Ceylon-Living/
 │   │   ├── email/        the emails and the list of emails to send
 │   │   ├── rules.ts      time limits, and how fees are worked out
 │   │   ├── config.ts     every setting
+│   │   ├── hosting/      only on a server: gets the database ready, daily backup
 │   │   ├── backup.ts     encrypted copies of the database, and bringing one back
 │   │   └── worker.ts     sends the emails, cancels unpaid orders, clears out old data
 │   └── docker-compose.yml  the database for this computer
+├── infra/azure/          what the site needs on Azure
+├── scripts/              starts the parts, and puts the site on Azure
+├── Dockerfile            the package that runs on a server
 └── docs/
 ```
 
@@ -219,6 +223,48 @@ The first admin of a new site signs up and confirms their email. Then run
 `npm run build` reads the shops and items to prepare their pages, so it needs `DATABASE_URL` and a reachable database with
 the newest tables. Run `npx prisma migrate deploy` in `backend/` first.
 
+## On Azure
+
+```mermaid
+flowchart LR
+  Visitor -- https --> Website
+  subgraph server [One small server]
+    Website
+    Worker
+  end
+  subgraph network [Private network]
+    Database[(PostgreSQL)]
+  end
+  Website --> Database
+  Worker --> Database
+  Worker -- once a day --> Backups[(Encrypted backups)]
+  Vault[Key Vault] -. only the keys it needs .-> Website
+  Vault -. .-> Worker
+```
+
+- The website and the worker are the same package (`Dockerfile`) with another start command.
+- Only the worker has the database owner's password, and nobody can reach the worker from the internet. It changes the
+  tables, sends emails and makes the daily backup. The website waits until the tables are ready.
+- The database has no public address. Passwords and keys are only in Key Vault.
+- While `TESTERS` is filled in, only those people can open the site, after signing in with Microsoft.
+
+| Part, in Central India              | Dollars a month, before tax (December 2026) |
+| ----------------------------------- | ------------------------------------------- |
+| Server, App Service B1              | 13                                          |
+| Database, PostgreSQL B1ms and 32 GB | 22                                          |
+| Package storage, Container Registry | 5                                           |
+| Keys, backups, private names        | 1 or 2                                      |
+
+To put it online:
+
+1. Copy `infra/azure/settings.example` to `.env.azure` in the main folder and fill it in. Sign in with `az login`.
+2. `npm run azure -- create` makes the parts. From here on it costs money.
+3. `npm run azure -- secret SMTP-URL`, and the same for `TURNSTILE-SECRET-KEY`.
+4. `npm run azure -- release` puts the last commit online. Use it for every new version too.
+
+`npm run azure -- check` shows what would change, without changing anything. To stop all costs, delete the group in the
+Azure portal: this also deletes the database and the backups, so save a backup elsewhere first.
+
 ## Security
 
 - **Passwords:** at least 10 characters, and not one from a known data breach. Only a hash is stored.
@@ -245,8 +291,8 @@ A backup holds everything, photos too, and is locked with a public key: the serv
 
 1. Once: `npm run backup -w backend -- keys`. Put the line it shows in `.env`, and keep the private key file in a safe
    place away from the server, together with `AUTH_SECRET` and `BANK_DETAILS_KEY`.
-2. Every day: `npm run backup -w backend`. Copies older than 30 days are removed. On a server this needs PostgreSQL's own
-   `pg_dump`, and a schedule.
+2. Every day: on Azure the worker makes a copy at 1:30 at night. Nobody can change or delete it for 30 days, and
+   `ALERT_EMAIL` gets a message when it fails. Elsewhere: `npm run backup -w backend`.
 3. To bring one back, make an empty database (and the user in `backend/database`, on a new server), then
    `npm run backup -w backend -- restore <file> <private key file> <its address>`.
 

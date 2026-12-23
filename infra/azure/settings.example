@@ -1,0 +1,23 @@
+# Copy this file to .env.azure in the main folder. No passwords or keys belong in it: those go to Azure Key Vault.
+
+# From: az account list
+AZURE_SUBSCRIPTION=
+AZURE_REGION=centralindia
+AZURE_GROUP=ceyliving-test
+# Azure warns this address when the costs come near the budget, and the site when a backup fails
+ALERT_EMAIL=
+# In the currency of the subscription
+MONTHLY_BUDGET=50
+
+# This person becomes the first admin, once they have signed up and confirmed their email
+FIRST_ADMIN_EMAIL=
+EMAIL_FROM="CeyLiving <hello@example.com>"
+# "Are you a person" check: the public key, from the Cloudflare dashboard (Turnstile)
+TURNSTILE_SITE_KEY=
+# From: npm run backup -w backend -- keys
+BACKUP_PUBLIC_KEY=
+
+# Who may open the test site: their Entra object ids, with commas between them. Empty: everyone.
+TESTERS=
+# The Entra app that signs them in
+SIGN_IN_APP_ID=

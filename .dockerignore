@@ -1,0 +1,12 @@
+# Only what git keeps goes into the package, and nothing secret.
+.git
+**/node_modules
+**/.next
+**/coverage
+**/*.tsbuildinfo
+**/.env*
+**/*.pem
+backups
+docs
+infra
+backend/src/database/generated
